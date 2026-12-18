@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.db*
+*.sqlite*
+__pycache__/
+.env
+.local/
+
+.env.*
+docs/*.zip
+docs/*.small.png
+.DS_Store
