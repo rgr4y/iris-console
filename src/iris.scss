@@ -215,3 +215,12 @@ nav {
 code {
   color: var(--bs-primary);
 }
+@media (max-width: 560px) {
+  header:has(.btn-primary) {
+    height:auto;
+    padding: 8px;
+    flex-wrap:wrap;
+    .btn {font-size:12px}
+    .form-select {max-width: 32vw}
+  }
+}

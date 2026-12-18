@@ -15,8 +15,8 @@ const user = computed(() =>
 const locked = computed(
   () =>
     !user.value ||
-    user.value.id === props.state.actor ||
-    !props.state.permissions.includes("access.update"),
+    !props.state.google && (user.value.id === props.state.actor ||
+    !props.state.permissions.includes("access.update")),
 );
 const inherited = computed(
   () => new Set(sets.value.flatMap((name) => props.state.sets[name] || [])),
@@ -73,7 +73,7 @@ function save() {
       <div>
         <span class="eyebrow">WORKSPACE ACCESS</span>
         <h2>Permissions</h2>
-        <p>Choose a developer to review their access and permission sets.</p>
+        <p v-if="state.google">Test permission sets and overrides against your Google IAM ceiling. Changes last only for this session.</p><p v-else>Choose a developer to review their access and permission sets.</p>
       </div>
       <span class="sample-pill">Access controls</span>
     </div>
@@ -107,7 +107,8 @@ function save() {
             >{{ effective.size }} effective permissions</span
           >
         </section>
-        <div v-if="user.id === state.actor" class="notice">
+        <div v-if="state.google" class="notice">Google checked run.services.get, run.services.update and run.revisions.list on notarydash-web. Rollback requires update and revision listing. Other capabilities stay disabled. An empty result can also mean the service is unavailable.</div>
+        <div v-else-if="user.id === state.actor" class="notice">
           <i class="bi bi-lock"></i> Your own permissions are read-only.
         </div>
         <div
@@ -176,7 +177,7 @@ function save() {
                         user.base.includes(permission) ? 'allowed' : 'muted'
                       "
                       >{{
-                        user.base.includes(permission)
+                        state.google && !["compute.read","compute.scale","releases.read","releases.rollback"].includes(permission) ? "Not checked" : user.base.includes(permission)
                           ? "Available"
                           : "Unavailable"
                       }}</span
@@ -227,7 +228,7 @@ function save() {
               :disabled="locked || busy"
               @click="save"
             >
-              {{ busy ? "Saving…" : "Save changes" }}
+              {{ busy ? "Saving…" : state.google?"Apply to simulation":"Save changes" }}
             </button>
           </div>
         </section>

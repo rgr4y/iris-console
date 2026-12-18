@@ -1,3 +1,4 @@
+import {authenticate,session} from "./login.js";
 import http from "node:http";
 import {
   readFileSync,
@@ -37,7 +38,7 @@ const initial = () => ({
   operations: [],
   audit: [],
 });
-let db =
+let shared =
   !sandbox && existsSync(file) ? JSON.parse(readFileSync(file)) : initial();
 function commit(next) {
   if (!sandbox) {
@@ -45,10 +46,16 @@ function commit(next) {
     writeFileSync(file + ".tmp", JSON.stringify(next), { mode: 0o600 });
     renameSync(file + ".tmp", file);
   }
-  db = next;
+  shared = next;
 }
-function dispatch(method, url, body, actorId, version) {
+function dispatch(method, url, body, actorId, version, signed, db=signed?signed.db:shared) {
   const path = url.pathname;
+  const save=next=>{if(signed)signed.db=next;else commit(next)}
+  if(signed){
+    check(actorId==="google",403,"Sign out before switching identities")
+    if(path.includes("/services/"))check(path===web||path===web+"/revisions",403,"Only the web service is covered")
+  }
+
   const actor = db.users.find((user) => user.id === actorId);
   check(actor, 401, "Select a fixture identity");
   const permissions = effective(actor);
@@ -57,6 +64,7 @@ function dispatch(method, url, body, actorId, version) {
   const can = (key) => permissions.includes(key);
   if (method === "GET" && path === "/api/session") {
     return {
+      ...(signed?{google:true,expires:signed.expires,users:[actor],sets,catalog}:{}),
       iamMode: live ? "google" : "fixture",
       actor: actor.id,
       identities: db.users.map(({ id, name }) => ({ id, name })),
@@ -114,11 +122,12 @@ function dispatch(method, url, body, actorId, version) {
     let result;
     let detail = "";
     if (method === "PATCH" && path.startsWith("/api/access/")) {
-      allow("access.update");
+      if(!signed)allow("access.update");
+      else check(path==="/api/access/google",403,"Only the session preview is editable")
       const user = next.users.find(
         (person) => path === "/api/access/" + person.id,
       );
-      const change = edit(actor, user, body);
+      const change = edit(signed?{id:"preview"}:actor, user, body);
       const before = effective(user);
       Object.assign(user, change);
       const after = effective(user);
@@ -141,7 +150,7 @@ function dispatch(method, url, body, actorId, version) {
       next.version++;
       next.audit.unshift(record("Applied", path.split("/").at(-1), detail));
       next.audit = next.audit.slice(0, 250);
-      commit(next);
+      save(next);
     }
     return result;
   } catch (error) {
@@ -151,7 +160,7 @@ function dispatch(method, url, body, actorId, version) {
         record("Rejected", path.split("/").at(-1), error.message),
       );
       denied.audit = denied.audit.slice(0, 250);
-      commit(denied);
+      save(denied);
     }
     throw error;
   }
@@ -204,6 +213,12 @@ http
         body = JSON.parse(data);
         check(body && typeof body === "object" && !Array.isArray(body));
       }
+      if(!live && req.method==="POST" && ["/api/google/login","/api/google/logout"].includes(req.url)){
+        check(req.headers.origin==="http://"+host&&req.headers["x-iris-login"]==="explicit",403,"Use the local sign-in button")
+        return json(200,await authenticate(req,res,port,initial))
+      }
+      const signed=session(req,port).current
+      if(req.headers["x-iris-demo-actor"]==="google")check(signed&&signed.expires>Date.now(),401,"Session expired. Sign in again.")
       if (live && url.pathname === iamPath && req.method === "POST") {
         check(
           req.headers.origin === "http://" + host &&
@@ -221,7 +236,7 @@ http
           url,
           body,
           req.headers["x-iris-demo-actor"],
-          req.headers["if-match"],
+          req.headers["if-match"],signed,
         ),
       );
     } catch (error) {

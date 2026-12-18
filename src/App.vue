@@ -36,7 +36,7 @@ const visible = computed(() =>
     Object.entries(routes).filter(
       ([name]) =>
         !needs[name] ||
-        can(needs[name]) ||
+        can(needs[name]) || (name==="access"&&state.value?.google) ||
         (name === "storage" && can("secrets.list")),
     ),
   ),
@@ -94,6 +94,21 @@ async function submit(input) {
     busy.value = false;
   }
 }
+const authenticating=ref(false)
+async function login(logout=false){
+ authenticating.value=true;busy.value=true;error.value="";message.value=""
+ try{
+ const response=await fetch("/api/google/"+(logout?"logout":"login"),{method:"POST",headers:{"Content-Type":"application/json","X-Iris-Login":"explicit"},body:"{}"})
+ const result=await response.json()
+ if(!response.ok)throw Error(result.error.message)
+ const actor=logout?"admin":"google"
+ sessionStorage.setItem("demo",actor)
+ state.value=null
+ await refresh(actor)
+ if(state.value)location.hash=logout?"overview":"access"
+ }catch(err){error.value=err.message}
+ finally{authenticating.value=false;busy.value=false}
+}
 refresh(sessionStorage.getItem("demo") || "admin");
 const metrics = computed(() => [
   ["Requests", state.value.requests[range.value].at(-1), "req/min"],
@@ -144,11 +159,11 @@ const ticks = computed(() =>
 <template>
   <header>
     <strong><i class="bi bi-layers-fill text-primary"></i> Iris</strong>
-    <span class="ms-auto text-secondary small">{{
-      state?.iamMode === "google" ? "Live IAM · Demo stack" : "Simulation"
+    <span class="ms-auto text-secondary small d-none d-md-inline">{{
+      state?.google?"Google IAM · Mock stack":state?.iamMode === "google" ? "Live IAM · Demo stack" : "Simulation"
     }}</span>
     <select
-      v-if="state"
+      v-if="state && !state.google"
       class="form-select w-auto"
       :value="state.actor"
       aria-label="Demo identity"
@@ -159,7 +174,9 @@ const ticks = computed(() =>
         {{ user.name }}
       </option>
     </select>
-    <button
+    <button v-if="state?.iamMode!=='google'" :disabled="busy" class="btn btn-primary ms-auto ms-md-0" @click="login(Boolean(state?.google))">{{state?.google?'Sign out':authenticating?'Signing in…':'Sign in with Google'}}</button>
+    <button v-if="!state && !busy" class="btn btn-light" @click="login(true)">Return to demo</button>
+    <button v-if="state"
       class="btn btn-outline-secondary"
       :disabled="busy"
       aria-label="Refresh"
@@ -209,8 +226,10 @@ const ticks = computed(() =>
         ></a>
       </div>
       <p class="text-secondary my-3">
-        Production · Simulated resources and identities · No live changes
+        <template v-if="state.google">{{state.users[0].email}} · notarydash-web · IAM snapshot expires {{new Date(state.expires).toLocaleTimeString()}} · Simulated changes only</template>
+        <template v-else>Production · Simulated resources and identities · No live changes</template>
       </p>
+      <div v-if="authenticating" role="status" class="alert alert-info">Complete Google sign-in in your default browser, then return here. Iris checks only the web service’s IAM permissions.</div>
       <div v-if="error" role="alert" class="alert alert-danger">
         {{ error }}
       </div>
@@ -332,7 +351,7 @@ const ticks = computed(() =>
         access.
       </section>
       <Access
-        v-if="page === 'access'"
+        v-if="page === 'access'" :key="state.actor"
         :state="state"
         :busy="busy"
         @action="submit"
@@ -366,7 +385,7 @@ const ticks = computed(() =>
         :busy="busy"
         @action="submit"
       />
-      <IamCheck v-if="page === 'settings'" :key="state.actor" :state="state" />
+      <IamCheck v-if="!state.google && page === 'settings'" :key="state.actor" :state="state" />
       <section v-if="page === 'settings'" class="card mt-3">
         <h2>Effective permissions</h2>
         <div class="mt-2">
