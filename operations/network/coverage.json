@@ -1,0 +1,102 @@
+{
+  "AUD-041": {
+    "view": "domains",
+    "check": "Connect a hostname. Verify ownership, DNS and certificate readiness separately, then change provider access.",
+    "remaining": "No live domain changes. Provider endpoint renaming is excluded from this Google Cloud model."
+  },
+  "AUD-042": {
+    "view": "domains",
+    "check": "Open route JSON for target, ownership proof, certificate, canonical redirect and last check.",
+    "remaining": "Provider behavior and propagation require an authorized disposable environment."
+  },
+  "AUD-043": {
+    "view": "edge",
+    "check": "Set independent cache, response and protection policies and compare request outcomes.",
+    "remaining": "Provider behavior and propagation require an authorized disposable environment."
+  },
+  "AUD-044": {
+    "view": "edge",
+    "check": "Submit a scoped invalidation, simulate stale results, then verify a fresh generation.",
+    "remaining": "Provider behavior and propagation require an authorized disposable environment."
+  },
+  "AUD-045": {
+    "view": "dns",
+    "check": "Inspect authority and records separately from registration, renewal and environment bindings.",
+    "remaining": "Provider behavior and propagation require an authorized disposable environment."
+  },
+  "AUD-046": {
+    "view": "private-network",
+    "check": "Compare entitlement and region failures, stage a plan and verify intended access.",
+    "remaining": "Provider behavior and propagation require an authorized disposable environment."
+  },
+  "AUD-073": {
+    "view": "edge",
+    "check": "Enable caching and compare static, expired, authenticated, cookie and no-store requests.",
+    "remaining": "Provider behavior and propagation require an authorized disposable environment."
+  },
+  "AUD-074": {
+    "view": "edge",
+    "check": "Check frame, MIME, crawler, HSTS and Markdown response behavior. Reject invalid preload configurations.",
+    "remaining": "Provider behavior and propagation require an authorized disposable environment."
+  },
+  "AUD-075": {
+    "view": "edge",
+    "check": "Set path rules and request thresholds, then simulate invalid clients, bursts and challenges.",
+    "remaining": "Provider behavior and propagation require an authorized disposable environment."
+  },
+  "AUD-082": {
+    "view": "domains",
+    "check": "Make a verified route primary, inspect the old redirect and confirm primary removal is blocked.",
+    "remaining": "Provider behavior and propagation require an authorized disposable environment."
+  },
+  "AUD-089": {
+    "view": "edge",
+    "check": "Confirm dedicated plan eligibility, nameserver health and workload-specific rule counters.",
+    "remaining": "Provider behavior and propagation require an authorized disposable environment."
+  },
+  "AUD-113": {
+    "view": "dns",
+    "check": "Enroll an external test domain and compare pending, expired and delegated states.",
+    "remaining": "Provider behavior and propagation require an authorized disposable environment."
+  },
+  "AUD-114": {
+    "view": "registration",
+    "check": "Review term, sample price, contact and renewal. Simulated registration is separately confirmed.",
+    "remaining": "No purchase or actual quote."
+  },
+  "AUD-115": {
+    "view": "registration",
+    "check": "Change auto-renew, simulate payment failure and confirm recovery without changing DNS.",
+    "remaining": "Provider behavior and propagation require an authorized disposable environment."
+  },
+  "AUD-138": {
+    "view": "private-network",
+    "check": "Select one source, deploy ingress and compare allowed and denied environments and transport.",
+    "remaining": "Provider behavior and propagation require an authorized disposable environment."
+  },
+  "AUD-139": {
+    "view": "private-network",
+    "check": "Request each partner connection type. Observe acceptance, route/DNS verification, workload probe and expiry.",
+    "remaining": "Provider behavior and propagation require an authorized disposable environment."
+  },
+  "AUD-141": {
+    "view": "dns",
+    "check": "Compare source records, import missing entries and check DNSSEC compatibility before delegation.",
+    "remaining": "Provider behavior and propagation require an authorized disposable environment."
+  },
+  "AUD-142": {
+    "view": "dns",
+    "check": "Edit an operator record, reject managed conflicts and recheck propagation.",
+    "remaining": "Provider behavior and propagation require an authorized disposable environment."
+  },
+  "AUD-146": {
+    "view": "private-network",
+    "check": "Compare shared, reserved and unknown egress with an approved partner fixture allowlist.",
+    "remaining": "Provider behavior and propagation require an authorized disposable environment."
+  },
+  "AUD-148": {
+    "view": "dns",
+    "check": "Compare old, mixed and new resolver answers, simulate signing failure, test rollback and gate cleanup on cache expiry.",
+    "remaining": "Provider behavior and propagation require an authorized disposable environment."
+  }
+}

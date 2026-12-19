@@ -1,0 +1,17 @@
+{
+  "scope": "nuxt-runtime",
+  "task": "43a76953-5dd9-8122-8208-d615d5fb998a",
+  "decision": "approved",
+  "contributors": [
+    "iris-coordinator",
+    "oauth",
+    "permission-catalog",
+    "retirement-fix",
+    "signed-qa",
+    "version-api"
+  ],
+  "reviewer": "permission-boundary-review",
+  "fresh_context": true,
+  "digest": "f99d43074c244d3d31c0b9d8d5983d436fb4613703153c65312b47be87c02aae",
+  "evidence": "Independent direct fixture checks for all four actors and signed zero-grant session passed; permissionHelp matches effective permissions, restricted fixture sessions omit access policy, signed session contains only its own identity."
+}

@@ -1,0 +1,13 @@
+{
+  "scope": "ops-observability",
+  "task": "43a76953-5dd9-8115-bb0b-ee796c461894",
+  "decision": "approved",
+  "contributors": [
+    "domain-repair",
+    "workspace-tests"
+  ],
+  "reviewer": "fresh-observe-data",
+  "fresh_context": true,
+  "digest": "1d8b7e128947ff0c9a0c3845b06977dac0a7470315d9b4a0892f4bbfeb2c7861",
+  "evidence": "Independent mock review: matching pre/post scope digest, 21 combined Node tests and scoped Prettier passed; provider behavior remains unverified."
+}

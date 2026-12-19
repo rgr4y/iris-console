@@ -1,0 +1,112 @@
+{
+  "AUD-047": {
+    "view": "resources",
+    "check": "Filter by family and location, compare waitlisted, empty and initialized inventories.",
+    "remaining": "The sandbox models these outcomes. Provider availability, billing and external client checks remain unverified."
+  },
+  "AUD-048": {
+    "view": "databases",
+    "check": "Review tier, region, engine and backup policy. Confirm ready state before binding.",
+    "remaining": "The sandbox models these outcomes. Provider availability, billing and external client checks remain unverified."
+  },
+  "AUD-049": {
+    "view": "databases",
+    "check": "Compare recorded alert with current allocation. Check capacity floor, growth cap, irreversible resize and cooldown.",
+    "remaining": "The sandbox models these outcomes. Provider availability, billing and external client checks remain unverified."
+  },
+  "AUD-050": {
+    "view": "db-users",
+    "check": "Create a database and a dedicated user. Review permission scope and partial-grant failures.",
+    "remaining": "The sandbox models these outcomes. Provider availability, billing and external client checks remain unverified."
+  },
+  "AUD-051": {
+    "view": "backups",
+    "check": "Review the source and an isolated recovery destination. Reconcile waiting, failed and matching operations before attachment.",
+    "remaining": "The sandbox models these outcomes. Provider availability, billing and external client checks remain unverified."
+  },
+  "AUD-052": {
+    "view": "cache",
+    "check": "Change cache size with eviction protection. Verify suspension and client reconnection.",
+    "remaining": "The sandbox models these outcomes. Provider availability, billing and external client checks remain unverified."
+  },
+  "AUD-053": {
+    "view": "buckets",
+    "check": "Review location, retention and expiry. Stage an identity and probe object access.",
+    "remaining": "The sandbox models these outcomes. Provider availability, billing and external client checks remain unverified."
+  },
+  "AUD-054": {
+    "view": "realtime",
+    "check": "Compare aggregate and application metrics. Test identity, origin and reconnect.",
+    "remaining": "The sandbox models these outcomes. Provider availability, billing and external client checks remain unverified."
+  },
+  "AUD-055": {
+    "view": "resources",
+    "check": "Stage, approve sharing and deploy bindings. Reject foreign regions, stale credentials and failed probes.",
+    "remaining": "The sandbox models these outcomes. Provider availability, billing and external client checks remain unverified."
+  },
+  "AUD-079": {
+    "view": "databases",
+    "check": "Check maintenance, private versus public endpoint and restart impact.",
+    "remaining": "The sandbox models these outcomes. Provider availability, billing and external client checks remain unverified."
+  },
+  "AUD-080": {
+    "view": "db-users",
+    "check": "Rotate the default version. Verify each consumer separately and leave dedicated users unchanged.",
+    "remaining": "The sandbox models these outcomes. Provider availability, billing and external client checks remain unverified."
+  },
+  "AUD-092": {
+    "view": "databases",
+    "check": "Create a serverless Postgres fixture. Resize, suspend, resume and verify same-region access.",
+    "remaining": "The sandbox models these outcomes. Provider availability, billing and external client checks remain unverified."
+  },
+  "AUD-097": {
+    "view": "buckets",
+    "check": "Create an immutable placement and compare anonymous and workload visibility independently of CORS.",
+    "remaining": "The sandbox models these outcomes. Provider availability, billing and external client checks remain unverified."
+  },
+  "AUD-098": {
+    "view": "backups",
+    "check": "Name a MySQL snapshot and restore to an unused target. Check data before any traffic change.",
+    "remaining": "The sandbox models these outcomes. Provider availability, billing and external client checks remain unverified."
+  },
+  "AUD-099": {
+    "view": "backups",
+    "check": "Select reports-pg and request UTC recovery inside the retention window. Reject invalid points.",
+    "remaining": "The sandbox models these outcomes. Provider availability, billing and external client checks remain unverified."
+  },
+  "AUD-116": {
+    "view": "realtime",
+    "check": "Create an app, inspect automatic origins and test reconnect and inactivity limits.",
+    "remaining": "The sandbox models these outcomes. Provider availability, billing and external client checks remain unverified."
+  },
+  "AUD-117": {
+    "view": "realtime",
+    "check": "Review even and custom connection shares. Reject overflow and compare application traffic.",
+    "remaining": "The sandbox models these outcomes. Provider availability, billing and external client checks remain unverified."
+  },
+  "AUD-132": {
+    "view": "buckets",
+    "check": "Check workload identity first. Model a fixed read-only client, deny writes and verify replacement without credentials.",
+    "remaining": "The sandbox models these outcomes. Provider availability, billing and external client checks remain unverified."
+  },
+  "AUD-133": {
+    "view": "buckets",
+    "check": "Compare included and custom origins, header and method rules, wildcard approval and denied preflights.",
+    "remaining": "The sandbox models these outcomes. Provider availability, billing and external client checks remain unverified."
+  },
+  "AUD-135": {
+    "view": "databases",
+    "check": "On MySQL 8.0 verify the upgrade preconditions, window start, rollback and completion.",
+    "remaining": "The sandbox models these outcomes. Provider availability, billing and external client checks remain unverified."
+  },
+  "AUD-136": {
+    "view": "backups",
+    "check": "Use a verified isolated copy for a simulated export. Check the record count, temporary grant removal and cleanup.",
+    "remaining": "The sandbox models these outcomes. Provider availability, billing and external client checks remain unverified."
+  },
+  "AUD-147": {
+    "view": "db-users",
+    "check": "Review and update a dedicated grant, test a partial failure, then revoke it and probe access independently. Check denied operators and unselected databases.",
+    "remaining": "The sandbox models these outcomes. Provider availability, billing and external client checks remain unverified."
+  }
+}

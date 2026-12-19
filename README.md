@@ -1,9 +1,69 @@
 # Iris for NotaryDash
 
-A loopback-only Vue 3 and Bootstrap console. Google API responses and identity selection are local fixtures. No cloud credentials, cloud SDK calls, SSH, or proxy to live APIs. Use Node 26. Run `npm ci`, `npm run build`, then `npm start`. Open http://127.0.0.1:4783. The server serves the built app. Opening the HTML directly will not work.
+Iris uses Nuxt 4 and Nuxt UI for the NotaryDash stack. Infrastructure operations are simulated. The normal application requires Google sign-in. Only explicit test modes expose the fixture identity picker.
 
-Use Access as Rob, grant Alex the Capacity set, save and switch identities. Change web capacity in Services. Switch back to Rob to inspect Audit. Open the API response disclosures in Services and Inventory. Compare releases and simulate migration or rollback. The initial fixture data is based on local deployment scripts. Edits persist in .local/state.json. Use `PORT=4786 node server/index.js --ephemeral` for a fresh disposable instance.
+## Start with the stack
 
-For tests build first and run `npx playwright install chromium` then `npm test`. Alternatively set CHROMIUM to a local compatible headless shell. Tests use a separate, nonpersistent server at 127.0.0.1:4784.
+Open [Iris](https://iris.notarydash.com) or [localhost](http://localhost:4786) and choose **Continue with Google**. Sign-in verifies the web identity. The infrastructure data and changes are simulated.
 
-See [API and GCP handoff](docs/gcp.md), [agent workflow](docs/agents.md), [queue](queue/README.md) and [Iris theme](docs/Iris-guide.pdf). Keep demo mode on loopback. The identity selector intentionally permits admin impersonation.
+| To test | Where to go | How to leave |
+| --- | --- | --- |
+| NotaryDash as a developer or admin | **Open full console → QA as Admin** opens the stack. Use the role picker to compare access. | **Exit QA** restores the signed-in Google identity. |
+| A deployment, recovery or training scenario | **Open sandbox**. Pick a role and environment, then use ⌘ K or Ctrl K to find a workflow. | **Leave sandbox** takes you back to the console. |
+| End the web session | Open **Account** and select **Sign out**. | The sign-in screen returns. |
+
+QA and the operations sandbox have separate in-memory state. Entering QA grants no Google permissions. Exiting QA leaves the session active. Signing out, session expiry or restarting the listener ends access to its test state. Enter synthetic values only.
+
+### Three checks to try
+
+1. On **Overview**, open the database block for a [formatted API response](docs/json-response.png). Inspect the queue and worker counts alongside it.
+2. On **Settings**, hover a [permission key](docs/permission-hover.png). Tab to its information button or tap it on a phone. Switch to the Viewer and check which keys remain. In **Access**, compare a permission set with an individual override.
+3. As Admin, open **Inventory → Edit secret → Load test value** for `notarydash-prod-dotenv`. Change the [synthetic text](docs/secret-editor.png) and choose **Review new version**. The [confirmation](docs/secret-confirmation.png) lists Web and Queue on v26, the migration job on `latest` and Scheduler on v25. **Create new version** adds v27 to a fresh fixture. Numeric pins stay in place. **Cancel** leaves the current version unchanged.
+
+[Operations sandbox](docs/sandbox-1400.png) · [Mobile](docs/sandbox-390.png) · [Release review](docs/release-review-390.png) · [Acceptance checks by story](docs/acceptance.md)
+
+Open [the four redeploy designs](docs/quick-actions/index.html) from a local checkout to compare the dropdown, favorites, command palette and deploy bar. These are mockups. The gallery cannot start a deployment.
+
+## Local Google sign-in
+
+Use Node 26, pnpm 12.11.2 and Python 3. Install a Google OAuth web client JSON at `~/.config/iris-console/oauth.json` with mode 0600. Register exact redirects `http://localhost:4786` and `https://iris.notarydash.com`. Keep the client outside the checkout. Use a Google account allowed by the development consent screen.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build
+pnpm tunnel:origin
+```
+
+Open [Iris locally](http://localhost:4786) or [through the tunnel](https://iris.notarydash.com). The origin serves the built app on all IPv4 interfaces on port 4786. For the public hostname it expects a loopback connection from the tunnel, the original Host header and HTTPS in X-Forwarded-Proto. Other LAN clients should use the HTTPS link. Local and public cookies are separate. Never point the tunnel at a test-mode server.
+
+For hot reload use `pnpm dev` on a trusted development network in place of the built listener. Keep the public hostname off the Nuxt development server. The standalone launcher on 4783 links to local sign-in on 4786.
+
+Google login requests only `openid` and `email`. The server verifies the identity token, state, PKCE, email status and nonce. It stores no Google access or refresh token. Sessions last 15 minutes. Signing out discards the session. No Google Cloud CLI or Google Cloud grant is needed.
+
+The signed-in account has no verified Cloud Run permissions. Google lists only the broad Cloud Platform scope for [service permission checks](https://docs.cloud.google.com/run/docs/reference/rest/v2/projects.locations.services/testIamPermissions), so Iris skips that check. Project permissions cannot stand in for a service-specific check. Previously granted Google permissions are not revoked by a change to this app.
+
+## Disposable development fixtures
+
+```sh
+pnpm build
+PORT=4799 node server/index.js --ephemeral
+```
+
+Use [the loopback QA console](http://127.0.0.1:4799/#overview) for direct fixture access without sign-in. Tabs on this listener share the same disposable workspace. Never expose it to the network. The separate [IAM probe](docs/gcp.md#isolated-iam-adapter) accepts a supplied credential.
+
+Run `pnpm check` for the build, isolated tests and browser sweep. Run `pnpm verify` to include independent approvals. `pnpm stories:check` checks every original story against the server catalog without building. `pnpm stories:exercise` also exercises available default actions in separate worlds.
+
+Install the matching Chromium shell once with `pnpm exec playwright install --only-shell chromium`. For an existing compatible browser, set `CHROMIUM` to its executable path. Tests never need Google credentials. Run `pnpm screenshots` after a build to regenerate the previews in `docs/`.
+
+## Try the disposable fixtures
+
+1. [Overview](http://127.0.0.1:4799/#overview) shows network, compute, data, and service blocks. Inspect the database for provider JSON. The external storage block shows unknown capacity because bucket inventory is unavailable.
+2. Open [Access](http://127.0.0.1:4799/#access) as Rob. Select Alex, add Capacity and save. Switch to Alex, open Services, and review a scaling change. Return to Rob to see the audit event.
+3. In Releases, compare two revisions and review a simulated rollback. Cancel from the dialog or confirm to update the fixture.
+4. In Settings, turn on interface sounds to preview a cue. The preference is local to this browser. Motion follows the system by default. Choose Standard or Reduced in Settings to override it.
+
+## Start here for development
+
+Agent skills live in [`.agents/skills`](.agents/skills). Start any interface change with [`$iris-nuxt-ui`](.agents/skills/iris-nuxt-ui/SKILL.md) and `pnpm ui:find <interaction>`. Reuse the existing Iris composition and Nuxt UI primitive. Builds enforce the local UI check.
+
+See the [folder and scope map](docs/development.md), [Notion handoff](docs/agents.md), [work queue](queue/README.md), [API boundary](docs/gcp.md) and [review records](docs/reviews).

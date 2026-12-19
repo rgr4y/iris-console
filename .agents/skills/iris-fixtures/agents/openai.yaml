@@ -1,0 +1,4 @@
+interface:
+  display_name: "Iris · Local API"
+  short_description: "Test fixture behavior and IAM scope in isolation"
+  default_prompt: "Use $iris-fixtures to extend an Iris fixture and test authorization without touching live infrastructure."

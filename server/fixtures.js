@@ -166,3 +166,36 @@ export const logs = [
     message: "Sample tunnel connection established",
   },
 ];
+
+// Simulation-only counts, separate from deployment limits.
+export function stackResource(row) {
+  const { id, kind, detail } = row;
+  const summary = { id, kind, detail };
+  if (["Worker", "Service"].includes(kind)) {
+    const units =
+      kind === "Worker"
+        ? row.min
+        : Math.max(row.min, Math.min(row.max, id === "notarydash-web" ? 3 : 1));
+    summary.health = {
+      units,
+      unit: "instance",
+      status: units ? "Healthy" : "Idle",
+    };
+  } else if (
+    ["Database", "Cache", "Load balancer", "VM", "Job"].includes(kind)
+  ) {
+    summary.health = {
+      units: 1,
+      unit:
+        kind === "Job"
+          ? "job"
+          : kind === "Cache"
+            ? "shard"
+            : kind === "Load balancer"
+              ? "balancer"
+              : "instance",
+      status: kind === "Job" ? "Idle" : kind === "VM" ? "Unknown" : "Healthy",
+    };
+  }
+  return summary;
+}

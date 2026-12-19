@@ -1,0 +1,13 @@
+{
+  "scope": "ops-workspace",
+  "task": "43a76953-5dd9-81f4-b290-ea4e491f52bb",
+  "decision": "approved",
+  "contributors": [
+    "domain-repair",
+    "iris-coordinator"
+  ],
+  "reviewer": "source-followup",
+  "fresh_context": true,
+  "digest": "2511c1e513fb458f69b1e0063fec946a4fccdc713f478f14ca0b7ea59f7b98ff",
+  "evidence": "Seven local Workspace tests and scoped Prettier passed. Acme direct import defaults and persistence match package.json, Node 22, Static and dist. Project-specific source, clone and discovery fixtures passed, including same-name service identities and direct cross-project import and adoption denials. Scope digest matched before and after checks."
+}

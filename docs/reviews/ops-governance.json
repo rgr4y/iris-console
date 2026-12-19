@@ -1,0 +1,12 @@
+{
+  "scope": "ops-governance",
+  "task": "43a76953-5dd9-81ae-bec5-fe73dee001a5",
+  "decision": "approved",
+  "contributors": [
+    "iris-coordinator"
+  ],
+  "reviewer": "governance-review",
+  "fresh_context": true,
+  "digest": "66d802e657770c08d7092c19e939f8f0674107bd953b2a1a48391b81abb171e0",
+  "evidence": "Independent review of governance specs, authorization and simulated transitions; 16 scoped tests and Prettier pass; digest unchanged. Live provider behavior remains outside mock scope."
+}

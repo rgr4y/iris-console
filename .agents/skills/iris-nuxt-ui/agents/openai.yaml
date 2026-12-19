@@ -1,0 +1,4 @@
+interface:
+  display_name: "Iris · Nuxt UI"
+  short_description: "Find and reuse Nuxt UI and Iris components"
+  default_prompt: "Use $iris-nuxt-ui to find the appropriate Nuxt UI primitives before changing an Iris view."

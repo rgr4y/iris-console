@@ -1,0 +1,17 @@
+{
+  "AUD-066": {
+    "view": "readiness",
+    "check": "Run account boundary comparisons for matching service names under two projects. Compare plans and entitlement states.",
+    "remaining": "Live plan variants and production IAM remain untested."
+  },
+  "AUD-067": {
+    "view": "readiness",
+    "check": "Rehearse a delayed operation, cancel, reconcile, replay a request and check refused or uncertain results.",
+    "remaining": "Provider-side effects are simulated."
+  },
+  "AUD-068": {
+    "view": "readiness",
+    "check": "Verify access and audit evidence as operator. Request the pilot, approve as admin and test failure rollback and recovery.",
+    "remaining": "Only the local rehearsal is in scope. Human approval, production rollout and real smoke testing remain open."
+  }
+}

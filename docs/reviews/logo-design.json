@@ -1,0 +1,13 @@
+{
+  "scope": "logo-design",
+  "task": "43a76953-5dd9-81c6-82f4-c17d5eaf5227",
+  "decision": "approved",
+  "contributors": [
+    "iris-coordinator",
+    "logo_options"
+  ],
+  "reviewer": "signal-signoff",
+  "fresh_context": true,
+  "digest": "49550757e54b423eb569cffb52ead1eb531bb76d3009fe9dc93293ea1840afe2",
+  "evidence": "Reviewed all three Signal variations and their light, dark and small-size examples in the preview with corresponding 03a, 03b and 03c vector files. UI check and 16 tests pass."
+}

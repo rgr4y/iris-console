@@ -1,0 +1,13 @@
+{
+  "scope": "ops-integrations",
+  "task": "43a76953-5dd9-8158-89f4-c4c945c72e1d",
+  "decision": "approved",
+  "contributors": [
+    "binding-snapshot",
+    "workspace-tests"
+  ],
+  "reviewer": "bindings-gate",
+  "fresh_context": true,
+  "digest": "5cf3fab8dc0ec0f92ddde5bb9dcaedf2efeaee36803b7a8b2a368bc571317e0a",
+  "evidence": "Independent review: matching digests before and after; 101 focused tests, stories exercise and scoped Prettier pass; captured sender and gateway lifecycle examined."
+}

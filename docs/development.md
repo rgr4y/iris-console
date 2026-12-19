@@ -1,0 +1,80 @@
+# Developing Iris
+
+One checkout owns the browser, loopback server, contract types, and tooling. Run commands at the repository root. Keep active edits in one registered scope per claim. No agent may approve its own work.
+
+## What belongs where
+
+| Agent scope | Files | Responsibility |
+| --- | --- | --- |
+| `nuxt-runtime` | `server/`, `shared/`, root package, lock, Nuxt and TypeScript configuration | Loopback listener, Nitro routes, policy, provider shapes, and shared contracts |
+| `ui-feedback` | `app/` | The entire Nuxt client, including views, theme, API normalization, motion, and sounds |
+| `ui-standards` | `scripts/`, `.agents/skills/`, README, ignore rules, this guide, acceptance guide, GCP handoff | Component lookup and enforcement, local acceptance tooling, agent instructions |
+| `queue` | `queue/`, `docs/agents.md` | SQLite claims, evidence, Notion reconciliation, and operating procedure |
+| `logo-design` | `docs/logos/` | Original Iris identity explorations |
+| `browser-tests` | `tests/` | Node and browser tests and isolated server harness |
+
+`scripts/review.py` defines the exact groups. New files inside a group automatically change its digest. Register additional source roots before using them. A single scope per story prevents two agents from changing shared files at the same time. Coordinate dependent stories before work begins. For separate checkouts use the same primary queue database. Independent clones cannot arbitrate locks for one another.
+
+## Reach for these skills first
+
+| Skill | Use |
+| --- | --- |
+| [`$iris-nuxt-ui`](../.agents/skills/iris-nuxt-ui/SKILL.md) | Every interface change. Find the existing component before editing. |
+| [`$iris-claim`](../.agents/skills/iris-claim/SKILL.md) | Claim an eligible story, report progress, or resume a stale task. |
+| [`$iris-review`](../.agents/skills/iris-review/SKILL.md) | Fresh-context acceptance, rejection and verification. |
+| [`$iris-fixtures`](../.agents/skills/iris-fixtures/SKILL.md) | Model a resource, extend the API, or test permission ceilings. |
+| [`$iris-feedback`](../.agents/skills/iris-feedback/SKILL.md) | Motion, sound, accessibility preferences, and failure behavior. |
+
+Skill names and descriptions live in the repository's [Codex skill discovery path](https://developers.openai.com/codex/skills/). In an existing session, open the linked instructions directly if the skill list has not refreshed.
+
+## Client map
+
+- `app/app.vue` supplies `UApp` and the Nuxt page outlet. `app/pages/index.vue` composes the dashboard and preserves existing hash links. `useWorkspaceNav` determines which destinations an actor can see.
+- `useConsoleSession` owns identity changes, refresh, session expiry and submissions. `app/utils/consoleApi.ts` normalizes the filtered provider responses. `shared/console.ts` contains the public contract.
+- Use `StackBoard` and its existing `USlideover` for resource inspection. Use `ActionReview` for a consequential operation. Extend `Operations`, `Releases`, `Monitoring`, `Audit` and `Access` for their respective workflows. Keep screens independent of provider credentials.
+- `app/app.config.ts` and `app/main.css` are the supplied Nuxt theme exports. `app/theme.css` contains local fonts, accessibility refinements, and motion. Preserve the Manrope typeface, Heroicons, mauve neutrals, violet primary and fuchsia secondary. Bundle icons through `nuxt.config.ts`.
+- Run `pnpm ui:find dialog` to locate `UModal`, its installed prop types, official documentation and the shared review dialog. The same command finds controls for tables, drawers, form fields and charts. `pnpm ui:check` parses Vue and TypeScript source. Reviewers still check for visual imitations and inappropriate use of primitives.
+
+## Verification and handoff
+
+1. Use the [Notion queue procedure](agents.md) and confirm the scope. Take over only through a valid new claim. Report every 10–15 minutes. Worker and review claims expire at 30 minutes without a report.
+2. Write a failing test for the behavior. Work on disposable fixtures and use role-based Playwright locators. Coordinate access to the single build directory and test ports. Run `pnpm check` before handing off integrated changes. This checks types, UI primitives, the production build, story coverage, isolated default actions, Node and browser tests, the Python queue tests and a Chromium mobile sweep.
+3. Finish with the current scope digest. A different agent in fresh context inspects the changes, repeats checks independently and approves or rejects the exact digest. Record the accepted task through the queue. A change to a reviewed file invalidates that scope. Use a new story for subsequent edits to a completed scope.
+4. Run `pnpm verify`. It repeats the checks and verifies local records in [docs/reviews](reviews). Review identities and fresh context rely on the coordinator. No branch protection or automatic deployment is configured.
+5. Update Notion with the result and leave acceptance to the owner. Capture screenshots only from disposable fixtures. Never put credentials, session data, or a live operator's account into a public artifact.
+
+
+## Sandbox mail
+
+**Test sender delivery** produces a simulated receipt. The HTTP server has no Mailtrap credential or send path. When preparing a separately authorized sandbox test, run `pnpm mail:check` on the Mac. It checks private, ignored `.env.mail` and `.env.mail.cli` files locally for the sandbox SMTP sample and API sample. Treat these files as data. Never source the snippets or copy their contents to the client, screenshots, task reports or logs. The check cannot authenticate credentials, prove inbox ownership or confirm delivery. See the [Mailtrap sandbox API](https://docs.mailtrap.io/email-sandbox/setup/sandbox-api-integration) before connecting a separate test transport.
+
+## Sandbox modules
+
+The authenticated console never assumes an IAM grant. **Open sandbox** enters an explicit exercise with isolated resources. Each signed-in browser session has its own server-side world. The four training roles describe simulated authority only. The optional local IAM adapter is separate.
+
+Every direct child of `operations/` is a registered scope. Use `ops-workspace`, `ops-delivery`, `ops-runtime`, `ops-observability`, `ops-network`, `ops-data`, `ops-governance`, `ops-integrations` or `ops-validation` for the corresponding directory. Each directory owns its ES modules, test files and `coverage.json` mapping the original AUD stories to a view, an exercise and remaining production checks. Do not edit another group's files while working on a domain. The core registry, permission checks and portable contract belong to nuxt-runtime.
+
+Modules expose a function returning scoped views. Read `shared/lab.ts`, `server/lab/kit.js` and `server/lab/engine.js` before extending them. Keep fixtures inside `ctx.state` for one environment or `ctx.org` for the selected project. Use one subkey per module. Never include credentials in a snapshot, preview, error or event. Only validated data on the server can change the simulated state. A successful change invalidates older reviews. URL, action and role choices must be checked again on apply. Read-only inspections discard changes.
+
+### Shared state contracts
+
+- Workspace creates `state.source` with repository, branch, root, runtime, mode and output for newly created applications. Delivery reads those fields for first publication. Empty deployment timestamps identify stages that have never served traffic.
+- Runtime uses `state.runtime` for worker, scheduler and web configuration. Command source filters belong to Runtime and are partitioned by role. Other modules must not write `commandFilters`. The stack projection reads the deployed settings using Runtime's exported `deployedWeb` and `capacityWinner`. Temporary schedules change replica bounds only. A detached data or WebSocket binding must disappear from the stack.
+- Delivery, Runtime and Governance coordinate through `state.pending` and `state.applied` marker arrays. Delivery publishes `state.traffic`, `state.latestReady`, `state.latestBuilt`, `scope.revision` and `scope.deployed`. Observability reads the serving state. The shared `scope.status` distinguishes Ready, Running and Stopped.
+- Data owns `ctx.org.data`. The dashboard reads only attached development resources and regenerates safe summaries. A service with the same name in another project must never inherit the pinned NotaryDash topology.
+- Use `ctx.actor` for the selected simulation identity, including an invited member. For a member, `ctx.role` is only the baseline operator role. `ctx.member` narrows the allowed destinations, commands, environments and preview visibility. Project and application grants match the project and stable `appId`. A matching display name or service name never confers access.
+- Governance uses `ctx.account` for actor-specific preferences and `ctx.settingsFor(target)` for administrator staging in another authorized environment of the same project. Scope changes clear local form, detail and review state. A draft must match the selected role, environment, version and recomputed summary.
+- Sandbox pages use the existing `SandboxWorkspace`, Nuxt UI action and field controls, and `JsonResponse` for structured details. The JSON component uses the JSON grammar from highlight.js and renders text tokens in local 12px JetBrains Mono. Keep JSON and the clipboard value identical, with two-space indentation. Never pass provider markup through `v-html`.
+
+## Reproducing the story checks
+
+| Command | What it exercises |
+| --- | --- |
+| `pnpm stories:check` | Checks the [acceptance guide](acceptance.md) against the original story manifest, all registered domains, their views, field choices and scoped links. |
+| `pnpm stories:docs` | Rebuilds that guide from `scripts/stories.json`, each domain's `coverage.json` and the permission-filtered catalog. Inspect the diff. |
+| `pnpm stories:exercise` | Runs the projected default forms through review and apply, with a fresh world per action. Disabled actions and row actions without a current target stay unavailable. A missing target, unrecognized denial, unintended failure or version change fails the check. |
+| `pnpm test:views` | Opens each starting role's destinations at 390px on the built app, checks page width and inspects the first available JSON row. The sweep uses port 49191. |
+| `IRIS_BROWSER=webkit IRIS_DESKTOP=1 pnpm test:views` | Uses desktop command search at 1440px. Set the engine to `chromium`, `webkit` or `firefox`. Supply the matching Playwright browser and use a separate test profile. Run viewport checks sequentially. |
+| `pnpm screenshots` | Rebuilds fixture screenshots for the overview, permission, release and preference flows. |
+
+Use domain tests for follow-up steps and failures requiring seeded state. A visible view does not guarantee that a given role can perform every action on it. The acceptance guide separates simulated evidence from checks that need authorized external systems.

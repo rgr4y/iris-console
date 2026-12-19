@@ -1,8 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { probe, endpoint } from "../server/iam.js";
-import { spawn } from "node:child_process";
-import { once } from "node:events";
+import { startFixture, startBrowser, monitorPage } from "./helpers/fixture.js";
 const permissions = [
   "run.services.get",
   "run.services.update",
@@ -52,31 +51,14 @@ test("Isolated Google-mode browser test using only a local fetch double", async 
  if(url!==${JSON.stringify(endpoint)}||opts.headers.Authorization!=='Bearer fake-only')throw Error()
  return Response.json({permissions:['run.services.get']})
  }`;
-  const server = spawn(
-    process.execPath,
-    [
-      "--import",
-      "data:text/javascript," + encodeURIComponent(script),
-      "server/index.js",
-      "--iam-live",
-    ],
-    {
-      env: { ...process.env, PORT: "4787" },
-      stdio: ["pipe", "pipe", "inherit"],
-    },
-  );
-  t.after(() => server.kill());
-  const ready = once(server.stdout, "data");
-  server.stdin.end("fake-only\n");
-  await ready;
-  const { chromium } = await import("playwright");
-  const browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM,
+  const base = await startFixture(t, 4787, {
+    preload: script,
+    liveToken: "fake-only",
   });
-  t.after(() => browser.close());
+  const browser = await startBrowser(t);
   const page = await browser.newPage();
-  page.setDefaultTimeout(4000);
-  await page.goto("http://127.0.0.1:4787/#settings");
+  const errors = monitorPage(page);
+  await page.goto(base + "/#settings");
   await page.getByText("Check Google IAM", { exact: true }).click();
   await page.getByText("Granted", { exact: true }).waitFor();
   assert.equal(
@@ -84,4 +66,5 @@ test("Isolated Google-mode browser test using only a local fetch double", async 
     2,
   );
   assert(!(await page.content()).includes("fake-only"));
+  assert.deepEqual(errors, []);
 });

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iris · Four ways to redeploy</title>
+<style>
+:root{color-scheme:dark;--paper:#151218;--line:#393040;--ink:#f6f2f8;--muted:#c0b6c8;--accent:#c9b4ff}
+*{box-sizing:border-box}
+body{font:15px/1.5 Manrope,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:var(--ink);background:var(--paper);margin:0}
+main{max-width:1630px;margin:auto;padding:0 clamp(14px,3vw,52px) 32px}
+header,nav,footer,.brand,.links,.caption{display:flex;align-items:center;gap:12px}
+header,footer,.caption{justify-content:space-between}
+header{height:68px;border-bottom:1px solid var(--line);margin-bottom:clamp(18px,3vh,40px)}
+.brand{font-weight:650;font-size:20px;letter-spacing:-.5px;gap:8px}
+.brand svg{width:36px;height:36px}
+.brand small{color:var(--muted);font-size:13px;margin-left:13px;letter-spacing:0;font-weight:500;border-left:1px solid var(--line);padding-left:16px}
+button,a{font:inherit;cursor:pointer;text-decoration:none;color:inherit;background:transparent;border:none;text-align:left}
+button{border-radius:11px;padding:10px 12px}
+a,.quiet{color:var(--accent);font-weight:550;font-size:14px}
+button:focus-visible,a:focus-visible{outline:3px solid #e1c9ff;outline-offset:4px}
+button:hover{background:#2b2531}
+a:hover{text-decoration:underline}
+small,footer,.caption{color:var(--muted);font-size:13px}
+section{display:grid;grid-template-columns:minmax(240px,295px) minmax(0,1fr);gap:clamp(20px,3vw,52px);align-items:start}
+h1{font-size:clamp(29px,2.7vw,42px);line-height:1.09;letter-spacing:-.045em;margin:7px 0 17px;font-weight:600;text-wrap:balance}
+p{color:var(--muted);margin:0 0 18px;text-wrap:pretty}
+nav{display:grid;gap:6px;margin:20px 0 24px}
+nav button{display:flex;align-items:center;gap:12px;width:100%;border:1px solid var(--line);min-height:50px;font-weight:520}
+nav span{font-variant-numeric:tabular-nums;font-size:12px;color:var(--accent)}
+nav button[aria-pressed=true]{background:#372a50;border-color:#ad92f0}
+nav em{margin-left:auto;font-style:normal;font-size:11px;color:#ddcaff}
+#story{padding-top:16px;border-top:1px solid var(--line)}
+h2{font-size:17px;font-weight:600;margin:0 0 7px;line-height:1.35}
+#story p{font-size:14px}
+figure{margin:0;min-width:0;align-self:start}
+#zoom{display:block;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#1e1921;cursor:zoom-in}
+img{width:100%;display:block}
+.caption{margin:13px 0 15px;flex-wrap:wrap}
+.links{flex-wrap:wrap;gap:6px}
+.links button{font-size:13px;border:1px solid var(--line);padding:8px 12px}
+.links button[aria-pressed=true]{border-color:#b79aef;color:#d6c2ff;background:#2d223c}
+footer{border-top:1px solid var(--line);margin-top:20px;padding-top:18px;gap:14px;align-items:start}
+footer strong{color:var(--ink);font-weight:550;display:block;margin-bottom:4px}
+footer>div{flex:1;max-width:425px}
+#grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+#grid button{padding:7px 7px 13px;border:1px solid var(--line);font-weight:550}
+#grid img{margin-bottom:10px;border-radius:7px}
+#grid[hidden],section[hidden]{display:none}
+@media(min-width:1051px){figure{max-width:min(100%,max(705px,calc((100vh - 172px)*1.605)));justify-self:center;width:100%}}
+@media(max-width:1050px){section{display:flex;flex-direction:column;gap:16px}nav{grid-template-columns:repeat(4,minmax(0,1fr));margin:15px 0}aside,figure{width:100%}nav em{display:none}h1{font-size:31px}#story{display:none}#mobile{display:block;margin-top:12px}}
+@media(min-width:1051px){#mobile{display:none}}
+@media(max-width:670px){header{height:57px}.brand small,.zoom-note{display:none}nav{grid-template-columns:1fr 1fr}nav button{font-size:14px;min-height:44px;padding:8px}footer{display:grid}#grid{grid-template-columns:1fr}.caption{gap:8px}.links button{font-size:12px;min-height:42px;padding:7px 9px}section{gap:2px}h1{margin:0 0 9px}p{font-size:14px}.quiet{padding:8px}.links{gap:5px}}
+</style></head>
+<body><main>
+<header><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" color="#c4b5fd"><path d="M19 63 Q50 12 81 63" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round"/><path d="M29 68 Q50 36 71 68" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round"/><circle cx="50" cy="69" r="7" fill="#e879f9"/></svg> Iris <small>NotaryDash &nbsp;/&nbsp; Design review</small></div><button type="button" id="compare" class="quiet" aria-pressed="false">Compare all four</button></header>
+<section id="single">
+<aside><h1>Four ways to redeploy.</h1><p>Same two services. Same two pending changes. Where should the shortcut live?</p>
+<nav aria-label="Redeploy designs">
+<button type="button"><span>01</span>Dropdown</button>
+<button type="button"><span>02</span>Favorites</button>
+<button type="button"><span>03</span>Command palette</button>
+<button type="button"><span>04</span>Deploy bar <em>My pick</em></button>
+</nav>
+<div id="story" aria-live="polite"></div></aside>
+<figure><a id="zoom" target="_blank" rel="noopener noreferrer" title="Open full resolution in a new tab"><img id="preview" width="1220" style="height:auto;aspect-ratio:1220/760" alt=""></a>
+<div class="caption"><div class="links" role="group" aria-label="Compare states"><button type="button">2 pending changes</button><button type="button">No changes</button><button type="button">Target settings</button></div><span class="zoom-note">Select the image to enlarge ↗</span></div><div id="mobile" aria-live="polite"></div></figure>
+</section>
+<div id="grid" hidden aria-label="All four placements"></div>
+<footer>
+<div><strong>Save → Review → Deploy changes</strong>Save a setting and the pending count follows you across pages. Review the diff and confirm the affected services.</div>
+<div><strong>Redeploy the current release</strong>Run the saved group again with the deployed image digests. Leave staged changes alone.</div>
+<div><strong>Settings → Redeploy targets</strong>Labels identify candidates. You choose the group. Iris rechecks access and eligibility before running it.</div>
+</footer></main>
+<script>
+const files=["01-dropdown.png","02-favorites.png","03-palette.png","04-bottom-bar.png","05-zero-pending.png","06-settings.png"];
+const notes=[
+["One click from the header","Open Quick actions to run the saved Web + Reverb group. The pending bar stays separate so it’s clear when you’re deploying new settings.","The shortcut is hidden until you open the menu."],
+["Keep repeat work in sight","Pin Web + Reverb beside other frequent actions on Services. You can see the targets before you choose Redeploy.","Fast for daily use, but it takes space away from the service list."],
+["Type a few letters","Press ⌘ K or Ctrl K, type “redeploy”, then check the saved group before confirming. The palette can grow with the console.","Keep a visible trigger for anyone who doesn’t know the shortcut."],
+["One place to check before deploying","Keep the pending count, target list and review action together. Click the group name to see exactly which services are in scope.","I’d pair this with the palette shortcut. Keep “Deploy changes” and “Redeploy” distinct."],
+["Nothing staged? Redeploy.","The primary action reads Redeploy. Run the saved group against its current images after an external config change.","A manual run never picks up an unrelated draft."],
+["Choose the eligible services","A service label makes Web and Reverb candidates. Only checked, authorized services enter the saved group.","If a label or permission changes, stop and show the difference before continuing."]];
+const $=s=>document.querySelector(s),base=location.protocol==='file:'?'./':'/files/';
+const choices=[...document.querySelectorAll('nav button')],states=[...document.querySelectorAll('.links button')];
+let which=3,mode=0;
+function view(i,m=0){
+ which=i;mode=m;const n=mode?mode+3:which;
+ $('#grid').hidden=true;$('#single').hidden=false;$('#compare').textContent='Compare all four';$('#compare').setAttribute('aria-pressed','false');
+ choices.forEach((b,j)=>b.setAttribute('aria-pressed',String(which===j)));
+ states.forEach((b,j)=>b.setAttribute('aria-pressed',String(mode===j)));
+ $('#zoom').href=base+files[n];$('#preview').src=base+files[n];$('#preview').alt=notes[n][0]+'. '+notes[n][1];
+ for(const target of [$('#story'),$('#mobile')]){
+ target.replaceChildren();notes[n].forEach((v,j)=>{const e=document.createElement(j?'p':'h2');e.textContent=v;target.append(e)})}
+}
+choices.forEach((b,i)=>{b.onclick=()=>view(i);const t=document.createElement('button'),img=new Image();img.src=base+files[i];img.alt=notes[i][0];t.append(img,' 0'+(i+1)+'  ·  '+['Dropdown','Favorites','Command palette','Deploy bar'][i]);t.onclick=()=>{view(i);choices[i].focus()};$('#grid').append(t)});
+states.forEach((b,i)=>b.onclick=()=>view(which,i));
+$('#compare').onclick=()=>{if(!$('#grid').hidden){view(which,mode);return}$('#grid').hidden=false;$('#single').hidden=true;$('#compare').textContent='Back to preview';$('#compare').setAttribute('aria-pressed','true')};
+document.addEventListener('keydown',e=>{if(e.ctrlKey||e.altKey||e.metaKey)return;if(/^[1-4]$/.test(e.key))view(Number(e.key)-1);if(e.key==='ArrowRight'||e.key==='ArrowLeft')view((which+(e.key==='ArrowRight'?1:3))%4);if(e.key==='Escape')view(which)});
+view(3);
+</script></body></html>

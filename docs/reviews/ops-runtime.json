@@ -1,0 +1,14 @@
+{
+  "scope": "ops-runtime",
+  "task": "43a76953-5dd9-81fb-a38b-d82192d7e5e0",
+  "decision": "approved",
+  "contributors": [
+    "domain-repair",
+    "iris-coordinator",
+    "runtime-ops"
+  ],
+  "reviewer": "fresh-runtime-workspace",
+  "fresh_context": true,
+  "digest": "c38e9462d4ff46b42d3c387cf2e6d1fd32a47af7e76ed08eafaa48f99620b9bc",
+  "evidence": "Independent scoped review: 27 Node tests and Prettier pass; verified zero-request retirement guard, source detection, and interrupted queue retry behavior in mock fixtures."
+}

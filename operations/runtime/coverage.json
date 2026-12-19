@@ -1,0 +1,102 @@
+{
+  "AUD-024": {
+    "view": "workloads",
+    "check": "Inspect the scoped web service, worker pool, retained database and queues. Follow a resource link to its operational view.",
+    "remaining": "Live inventory, metrics and provider console links require an authorized fixture."
+  },
+  "AUD-025": {
+    "view": "runtime-web",
+    "check": "Stage replica limits, CPU, concurrency, memory and timeout, deploy, then inspect health and egress.",
+    "remaining": "Measure latency, cost and egress on a disposable Cloud Run service."
+  },
+  "AUD-026": {
+    "view": "runtime-workers",
+    "check": "Configure Horizon concurrency and replica limits and read the drain and throughput sample.",
+    "remaining": "Verify real process drain and job throughput."
+  },
+  "AUD-027": {
+    "view": "runtime-commands",
+    "check": "Run a bounded approved maintenance job, reconcile its exit state, inspect output and run again with a distinct execution ID.",
+    "remaining": "Verify the approved provider job definition, limits and audit trail."
+  },
+  "AUD-028": {
+    "view": "runtime-commands",
+    "check": "Review console eligibility, open scoped diagnostics, inspect ownership and terminate the session.",
+    "remaining": "Validate provider authorization and session boundaries. The fixture offers a read-only diagnostic snapshot."
+  },
+  "AUD-029": {
+    "view": "runtime-schedules",
+    "check": "Edit the nightly task timezone and cadence, toggle enablement, advance time and inspect skipped and completed runs.",
+    "remaining": "Verify provider cadence and run history in a disposable environment."
+  },
+  "AUD-030": {
+    "view": "runtime-web",
+    "check": "Stage an HTTP, TCP or gRPC probe where supported and inspect the deployed probe alongside separate timeout, health and traffic samples.",
+    "remaining": "Run a disposable Cloud Run rollout with controlled probe failures and recovery."
+  },
+  "AUD-031": {
+    "view": "runtime-web",
+    "check": "Stage supported PHP, build profile and Secret Manager references, deploy and inspect the applied settings.",
+    "remaining": "Validate deployment-time version and secret reference resolution."
+  },
+  "AUD-032": {
+    "view": "workloads",
+    "check": "Start a queue retry, then stop the exact environment. Verify zero in-flight jobs, preserved interruption history and requeued jobs. Resume and retry explicitly.",
+    "remaining": "Verify Cloud Run service, worker and scheduler suspension and recovery in a disposable environment."
+  },
+  "AUD-076": {
+    "view": "runtime-queues",
+    "check": "Inspect saturated and empty queue samples, then set memory, retry, timeout, backoff and replica limits.",
+    "remaining": "Validate actual retry timings and worker autoscaling."
+  },
+  "AUD-077": {
+    "view": "runtime-workers",
+    "check": "Add a typed queue worker or approved relay, inspect settings, restart it and read the process log.",
+    "remaining": "Verify provider process startup, restart and log delivery."
+  },
+  "AUD-094": {
+    "view": "runtime-queues",
+    "check": "Inspect a failed queue job, retry, reject a duplicate, reconcile the new attempt or remove the failed record as Administrator.",
+    "remaining": "Verify authorized provider transactions under concurrent requests."
+  },
+  "AUD-095": {
+    "view": "runtime-queues",
+    "check": "Pause intake and purge the named queue separately, then verify waiting and in-flight counts and resume intake.",
+    "remaining": "Verify actual queue dispatch while paused, suspended and purged."
+  },
+  "AUD-096": {
+    "view": "runtime-schedules",
+    "check": "Schedule temporary capacity for a managed queue or worker pool, advance time and inspect the return to baseline.",
+    "remaining": "Exercise live provider capacity scaling and restoration."
+  },
+  "AUD-106": {
+    "view": "runtime-queues",
+    "check": "Submit and reconcile a Standard or FIFO queue, then verify the receiver and empty backlog.",
+    "remaining": "Verify provider provisioning and message routing."
+  },
+  "AUD-107": {
+    "view": "runtime-workers",
+    "check": "Submit and reconcile a worker pool with a named process and review the scheduler placement link.",
+    "remaining": "Verify production resource shape, process startup and scheduler assignment."
+  },
+  "AUD-111": {
+    "view": "runtime-commands",
+    "check": "Filter to CLI or Console, view result and separately open its copyable output, preserving source selection.",
+    "remaining": "Provider command records and native clipboard controls need integration."
+  },
+  "AUD-121": {
+    "view": "runtime-schedules",
+    "check": "Inspect current scheduler eligibility, stage placement, deploy and observe eligible, skipped and interrupted runs.",
+    "remaining": "Verify runtime wake and cadence with a disposable deployment."
+  },
+  "AUD-123": {
+    "view": "runtime-schedules",
+    "check": "Set overlapping web and worker windows with timezone and resource targets, then observe their precedence and expiry.",
+    "remaining": "Validate live capacity changes and provider-specific bounds."
+  },
+  "AUD-145": {
+    "view": "runtime-web",
+    "check": "Stage full Statamic caching with one replica, deploy, sample static and dynamic responses, publish and verify cache regeneration after redeploy.",
+    "remaining": "Validate static files, invalidation and single-replica behavior in a disposable Statamic deployment."
+  }
+}

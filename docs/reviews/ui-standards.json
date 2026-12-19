@@ -1,0 +1,12 @@
+{
+  "scope": "ui-standards",
+  "task": "43a76953-5dd9-81b2-b5d4-fbc0695d9238",
+  "decision": "approved",
+  "contributors": [
+    "iris-coordinator"
+  ],
+  "reviewer": "guide-signoff",
+  "fresh_context": true,
+  "digest": "e1be96c8437e7aa3e199456791af4734bdeeb55262cf15661ebdb6d6ecae54bc",
+  "evidence": "Reviewed README, GCP handoff, generated acceptance guide and review workflow against current UI, OAuth, workspace and sandbox code. Confirmed QA/Google separation, permissionHelp and fixture-only secret routes, button labels, local links and gallery assets. stories:check and stories:exercise passed for 152 stories, 57 destinations, 267 operations and 943 isolated outcomes; artifact digest matched before and after."
+}

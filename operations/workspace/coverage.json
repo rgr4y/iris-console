@@ -1,0 +1,72 @@
+{
+  "AUD-001": {
+    "view": "applications",
+    "check": "As Admin switch between NotaryDash and Acme, then verify filters and prior resource details clear.",
+    "remaining": ""
+  },
+  "AUD-002": {
+    "view": "applications",
+    "check": "Search and sort by name or last deployment. Compare empty results and development with production.",
+    "remaining": ""
+  },
+  "AUD-003": {
+    "view": "applications",
+    "check": "Compare request count, errors, serving revision and previews, then follow a scoped environment link.",
+    "remaining": ""
+  },
+  "AUD-004": {
+    "view": "applications",
+    "check": "Open keyboard search with Cmd/Ctrl K. Search Logs, dismiss, and compare permitted scopes as viewer.",
+    "remaining": ""
+  },
+  "AUD-005": {
+    "view": "applications",
+    "check": "Open environment details to read the stable service identity, region, release and health.",
+    "remaining": ""
+  },
+  "AUD-006": {
+    "view": "applications",
+    "check": "Discover and adopt notarydash-api twice. Try a conflicting stage, denied and empty regions, then reconcile a missing service.",
+    "remaining": "Confirm provider identity and ownership against an authorized pilot."
+  },
+  "AUD-007": {
+    "view": "sources",
+    "check": "Exercise a disconnected or restricted repository before importing a static or process workload.",
+    "remaining": "Provider authorization and real build output remain disconnected."
+  },
+  "AUD-008": {
+    "view": "sources",
+    "check": "Create a private sandbox repository from a template. Verify the resulting stage and reject reuse.",
+    "remaining": "No real repository is created."
+  },
+  "AUD-009": {
+    "view": "applications",
+    "check": "Rename the application and inspect all nested stage labels, including duplicate checks.",
+    "remaining": ""
+  },
+  "AUD-010": {
+    "view": "applications",
+    "check": "Review a blank or replicated stage and change database, cache, sockets and email plans. Reject unapproved sharing.",
+    "remaining": "Real provider isolation and cost validation require a disposable account."
+  },
+  "AUD-011": {
+    "view": "applications",
+    "check": "Deploy a disposable stage and verify retirement is blocked at zero requests. Stop the stage, then retire it by exact ID. Check service mappings and protected stages.",
+    "remaining": "Only simulated targets are removable."
+  },
+  "AUD-012": {
+    "view": "support",
+    "check": "Review account context, prepare sanitized support details and return to the account header to sign out.",
+    "remaining": ""
+  },
+  "AUD-101": {
+    "view": "organizations",
+    "check": "Create a named workspace shell as Admin. Check duplicate names and the plan setup requirement.",
+    "remaining": "No cloud project provisioning or purchase."
+  },
+  "AUD-131": {
+    "view": "applications",
+    "check": "Select development on a 390px touch viewport. Switch to Deployments and verify serving revision and review width.",
+    "remaining": "Physical-device validation remains separate."
+  }
+}

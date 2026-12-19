@@ -1,0 +1,131 @@
+@import "@fontsource/manrope/latin-400.css";
+@import "@fontsource/manrope/latin-500.css";
+@import "@fontsource/manrope/latin-600.css";
+body {
+  font-size: 14px;
+}
+button:not(:disabled) {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 2px;
+}
+.dark .text-emerald-800 {
+  color: var(--color-emerald-400);
+}
+
+/* Nuxt's soft badges and muted card copy need a darker foreground on light surfaces. */
+:root:not(.dark) {
+  --ui-primary: var(--color-violet-700);
+  --ui-secondary: var(--color-fuchsia-700);
+  --ui-text-muted: var(--color-gray-600);
+  --ui-success: var(--color-emerald-800);
+  --ui-warning: var(--color-amber-800);
+  --ui-error: var(--color-red-800);
+  --ui-info: var(--color-blue-800);
+}
+.dark {
+  --ui-text-muted: var(--color-gray-300);
+  --ui-success: var(--color-emerald-300);
+  --ui-warning: var(--color-amber-300);
+  --ui-error: var(--color-red-300);
+  --ui-info: var(--color-blue-300);
+}
+
+@keyframes iris-view {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+html[data-motion="standard"] {
+  .workspace-view {
+    animation: iris-view 160ms cubic-bezier(0.2, 0.75, 0.2, 1);
+  }
+}
+
+/* Apply the preference to Nuxt UI's teleported dialogs, menus and toasts too. */
+html[data-motion="reduce"] {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Keep UTable's header associations and every action in the same DOM on phones. */
+.iris-table {
+  container: iris-table / inline-size;
+}
+.iris-table .narrow-label {
+  display: none;
+}
+@container iris-table (width < 42rem) {
+  .iris-table table {
+    width: 100%;
+    table-layout: fixed;
+  }
+  .iris-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .iris-table tbody {
+    display: block;
+  }
+  .iris-table tbody > tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    padding: 1rem 0.25rem;
+  }
+  .iris-table tbody td {
+    padding: 0;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .iris-table td:first-child {
+    color: var(--ui-text-highlighted);
+    font-weight: 500;
+  }
+  .iris-table .row-wide,
+  .iris-table.permissions td {
+    grid-column: 1 / -1;
+  }
+  .iris-table.permissions td:not(:first-child) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .iris-table .narrow-label {
+    display: inline-block;
+    color: var(--ui-text-muted);
+    font-size: 0.8125rem;
+    margin-inline-end: 0.5rem;
+  }
+  .iris-table .release-actions:not(:has(button)) {
+    display: none;
+  }
+}
+.login-surface {
+  background:
+    radial-gradient(
+      ellipse at 22% 10%,
+      color-mix(in srgb, var(--ui-primary) 15%, transparent),
+      transparent 58%
+    ),
+    radial-gradient(
+      ellipse at 90% 95%,
+      color-mix(in srgb, var(--ui-secondary) 13%, transparent),
+      transparent 54%
+    ),
+    var(--ui-bg);
+}

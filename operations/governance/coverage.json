@@ -1,0 +1,97 @@
+{
+  "AUD-056": {
+    "view": "identity",
+    "check": "Edit the display name. Check the fixed project ID and verify the recovery requirement for enforced SSO.",
+    "remaining": "Requires an organization policy integration for live enforcement."
+  },
+  "AUD-057": {
+    "view": "members",
+    "check": "Invite a disposable .test or .invalid address. Accept, change the role, inspect grants and revoke membership.",
+    "remaining": "No invitations are sent or applied to Google identities."
+  },
+  "AUD-058": {
+    "view": "support-access",
+    "check": "Simulate a scoped request. Decide, probe the service, check denial after expiry or revocation, and compare another environment.",
+    "remaining": "Live support access requires an approved request and independent expiration monitoring."
+  },
+  "AUD-059": {
+    "view": "shared-secrets",
+    "check": "Create a reference. Deploy two bindings, rotate and review consumer revisions. Verify that a failed release leaves the active version unchanged.",
+    "remaining": "Material is never accepted or fetched. Secret Manager and runtime attestation remain disconnected."
+  },
+  "AUD-060": {
+    "view": "usage",
+    "check": "Open the spend alert period and inspect refreshed estimates, the original event and separate credit clock. Compare a viewer with Finance.",
+    "remaining": "Use the billing owner's approved account to compare a real export."
+  },
+  "AUD-061": {
+    "view": "limits",
+    "check": "Choose a service and recipient group. Rehearse delayed and rejected alerts independently of a budget cap.",
+    "remaining": "No billing policy or notification is sent."
+  },
+  "AUD-062": {
+    "view": "invoices",
+    "check": "Inspect issued invoices and review the handoff for the exact training account.",
+    "remaining": "A payment or subscription change requires an authorized native billing session."
+  },
+  "AUD-069": {
+    "view": "profile",
+    "check": "Update a training profile and attribution. Try expired verification before confirming the pending email.",
+    "remaining": "No Google account or external email verification changes."
+  },
+  "AUD-070": {
+    "view": "clients",
+    "check": "Sort clients by usage or organization, edit one grant, compare the role maximum and revoke that client across organizations.",
+    "remaining": "Real OAuth grant invalidation requires a disposable registered client."
+  },
+  "AUD-078": {
+    "view": "workload-access",
+    "check": "Require identity in Development, compare member and anonymous requests, and check that the health probe cannot access application routes.",
+    "remaining": "No IAP, ingress or production policies change."
+  },
+  "AUD-081": {
+    "view": "limits",
+    "check": "Rehearse notification-only and a single-project Cloud Run service cap. Test eligibility, stale estimates, continuing charges, manual lift and period reset.",
+    "remaining": "Only an illustrative policy state is modeled. No enforcement is connected."
+  },
+  "AUD-088": {
+    "view": "workload-access",
+    "check": "Bind the environment service identity after approval. Test the intended read and reject a different subject, audience or write.",
+    "remaining": "Verify the runtime's real workload identity and resource-specific IAM grants separately."
+  },
+  "AUD-103": {
+    "view": "permission-sets",
+    "check": "Define a permission set, assign it and review affected members. Check assignment lock, individual overrides and IAM ceiling.",
+    "remaining": "The roles are scoped to the training session. They cannot change provider IAM."
+  },
+  "AUD-104": {
+    "view": "members",
+    "check": "Choose an environment or whole application. Check preview inheritance, switch to the member role, then verify access on approved and forbidden scope URLs.",
+    "remaining": "Live IAM ceilings and durable membership remain outside this mock backend."
+  },
+  "AUD-105": {
+    "view": "invoices",
+    "check": "Compare plans, apply PILOT10 and inspect total, estimated amount due and entitlements. Confirm invoice history is unchanged.",
+    "remaining": "All prices and discounts are illustrative. No payment or new entitlement."
+  },
+  "AUD-109": {
+    "view": "usage",
+    "check": "Switch across four months, applications and environments. Inspect removed and zero-usage resources, shared costs, delayed and cleared data.",
+    "remaining": "Reconcile the real billing export and attribution labels before using these estimates."
+  },
+  "AUD-118": {
+    "view": "shared-secrets",
+    "check": "Reject a duplicate key. Choose the environment, inspect staged versus active versions, deploy, unlink and verify that replicas do not inherit it.",
+    "remaining": "Verify provider propagation with disposable versions before rollout."
+  },
+  "AUD-137": {
+    "view": "forecast",
+    "check": "Compare four scenarios or supply custom hours, dependencies and rates. Check the line items and use the provider pricing links.",
+    "remaining": "Example rates only. Validate current regional prices, usage assumptions, discounts and taxes."
+  },
+  "AUD-149": {
+    "view": "identity",
+    "check": "Verify a domain, enable SAML or OpenID Connect, test invalid, first and returning sign-in, revoke provider and application access separately, and check recovery before disconnect.",
+    "remaining": "The provider and MFA flows are simulations. The real Google sign-in uses identity and email only."
+  }
+}

@@ -1,0 +1,258 @@
+[
+  ["AUD-001", "workspace", "Switch organization"],
+  ["AUD-002", "workspace", "Search and sort environments"],
+  ["AUD-003", "workspace", "Read the organization overview"],
+  ["AUD-004", "workspace", "Use command search"],
+  ["AUD-005", "workspace", "Browse applications and environments"],
+  ["AUD-006", "workspace", "Adopt existing Google Cloud workloads"],
+  ["AUD-007", "workspace", "Import a repository"],
+  ["AUD-008", "workspace", "Create from template"],
+  ["AUD-009", "workspace", "Manage application identity"],
+  ["AUD-010", "workspace", "Create or replicate an environment"],
+  ["AUD-011", "workspace", "Delete an application or environment"],
+  ["AUD-012", "workspace", "Open account and support"],
+  ["AUD-013", "delivery", "Inspect deployment history"],
+  ["AUD-014", "delivery", "Inspect build and deploy phases"],
+  ["AUD-015", "delivery", "Trigger a deployment"],
+  ["AUD-016", "delivery", "Redeploy a release"],
+  ["AUD-017", "delivery", "Cancel a deployment"],
+  ["AUD-018", "delivery", "Roll back service traffic"],
+  ["AUD-019", "delivery", "Configure source and push deployment"],
+  ["AUD-020", "delivery", "Define build and deploy steps"],
+  ["AUD-021", "delivery", "Manage deployment hooks and events"],
+  ["AUD-022", "delivery", "Manage preview environments"],
+  ["AUD-023", "delivery", "Promote an immutable image"],
+  ["AUD-024", "runtime", "View environment architecture"],
+  ["AUD-025", "runtime", "Configure web capacity and runtime"],
+  ["AUD-026", "runtime", "Configure worker pools"],
+  ["AUD-027", "runtime", "Operate bounded manual jobs"],
+  ["AUD-028", "runtime", "Review command and console access"],
+  ["AUD-029", "runtime", "Manage schedules"],
+  ["AUD-030", "runtime", "Configure app health checks"],
+  ["AUD-031", "runtime", "Manage settings and variable references"],
+  ["AUD-032", "runtime", "Stop or resume an environment"],
+  ["AUD-033", "observability", "Read environment health"],
+  ["AUD-034", "observability", "Analyze request traffic"],
+  ["AUD-035", "observability", "Inspect resource metrics"],
+  ["AUD-036", "observability", "Search and tail logs"],
+  ["AUD-037", "observability", "Inspect queue performance"],
+  ["AUD-038", "observability", "Track grouped issues"],
+  ["AUD-039", "observability", "Respond to alerts"],
+  ["AUD-040", "observability", "Configure notifications and log drains"],
+  ["AUD-041", "network", "Connect a custom domain"],
+  ["AUD-042", "network", "Inspect route and certificate detail"],
+  ["AUD-043", "network", "Configure edge settings"],
+  ["AUD-044", "network", "Purge edge cache"],
+  ["AUD-045", "network", "Manage DNS and domain lifecycle"],
+  ["AUD-046", "network", "Configure private connectivity"],
+  ["AUD-047", "data", "Browse shared resources"],
+  ["AUD-048", "data", "Provision a database instance"],
+  ["AUD-049", "data", "Manage database capacity"],
+  ["AUD-050", "data", "Manage databases and users"],
+  ["AUD-051", "data", "Manage backups and restore drills"],
+  ["AUD-052", "data", "Manage caches"],
+  ["AUD-053", "data", "Manage object storage"],
+  ["AUD-054", "data", "Manage WebSocket workloads"],
+  ["AUD-055", "data", "Manage resource attachments"],
+  ["AUD-056", "governance", "Manage organization settings"],
+  ["AUD-057", "governance", "Manage members and invitations"],
+  ["AUD-058", "governance", "Review SSO and support access"],
+  ["AUD-059", "governance", "Manage shared secrets"],
+  ["AUD-060", "governance", "Inspect usage and credits"],
+  ["AUD-061", "governance", "Set billing thresholds"],
+  ["AUD-062", "governance", "Review plan and invoice administration"],
+  ["AUD-063", "integrations", "Connect external integrations"],
+  ["AUD-064", "integrations", "Manage API access and MCP policy"],
+  ["AUD-065", "integrations", "Evaluate gateway and private-cloud features"],
+  ["AUD-066", "validation", "Validate plan and permission variants"],
+  ["AUD-067", "validation", "Validate full operation outcomes"],
+  ["AUD-068", "validation", "Validate adoption and launch"],
+  ["AUD-069", "governance", "Edit personal account identity"],
+  ["AUD-070", "governance", "Review authorized applications"],
+  ["AUD-071", "integrations", "Manage source provider authorization"],
+  ["AUD-072", "observability", "Set personal notification preferences"],
+  ["AUD-073", "network", "Configure edge cache policy"],
+  ["AUD-074", "network", "Configure edge response policies"],
+  ["AUD-075", "network", "Configure edge traffic protections"],
+  ["AUD-076", "runtime", "Set managed queue worker limits"],
+  ["AUD-077", "runtime", "Define a queue worker or custom background process"],
+  ["AUD-078", "governance", "Gate access to a non-production environment"],
+  ["AUD-079", "data", "Plan database maintenance and endpoint changes"],
+  ["AUD-080", "data", "Rotate a database connection credential"],
+  ["AUD-081", "governance", "Review compute shutdown at a spend limit"],
+  ["AUD-082", "network", "Change which domain is primary"],
+  ["AUD-083", "integrations", "Scope and expire an API token"],
+  ["AUD-084", "delivery", "Select the application root in a monorepo"],
+  ["AUD-085", "delivery", "Add runtime packages to the build image"],
+  ["AUD-086", "integrations", "Verify a transactional email domain"],
+  [
+    "AUD-087",
+    "observability",
+    "Route application logs to an external destination"
+  ],
+  ["AUD-088", "governance", "Bind an environment workload identity"],
+  ["AUD-089", "network", "Manage a dedicated edge zone"],
+  ["AUD-090", "integrations", "Connect a self-hosted Git provider"],
+  ["AUD-091", "integrations", "Attach and rotate a model gateway key"],
+  ["AUD-092", "data", "Provision and scale a serverless Postgres dependency"],
+  ["AUD-093", "integrations", "Review a third-party provisioning path"],
+  ["AUD-094", "runtime", "Inspect and retry a failed queue job"],
+  ["AUD-095", "runtime", "Pause, resume, or purge a managed queue"],
+  ["AUD-096", "runtime", "Schedule temporary worker capacity"],
+  ["AUD-097", "data", "Choose bucket placement and review visibility"],
+  ["AUD-098", "data", "Create and restore a MySQL snapshot"],
+  ["AUD-099", "data", "Choose a point-in-time Postgres restore"],
+  ["AUD-100", "delivery", "Plan a cross-region workload cutover"],
+  ["AUD-101", "workspace", "Create a new organization"],
+  ["AUD-102", "delivery", "Review configuration pending deployment"],
+  ["AUD-103", "governance", "Define an organization role"],
+  ["AUD-104", "governance", "Grant app or environment scoped membership"],
+  ["AUD-105", "governance", "Preview a subscription plan change"],
+  ["AUD-106", "runtime", "Provision a managed queue"],
+  ["AUD-107", "runtime", "Provision a background worker cluster"],
+  [
+    "AUD-108",
+    "observability",
+    "Connect environment application performance monitoring"
+  ],
+  [
+    "AUD-109",
+    "governance",
+    "Attribute cloud usage to a resource or environment"
+  ],
+  [
+    "AUD-110",
+    "observability",
+    "Inspect traffic audiences and estimated metrics"
+  ],
+  ["AUD-111", "runtime", "Inspect a command result and its execution source"],
+  ["AUD-112", "observability", "Open filtered request logs from a traffic row"],
+  [
+    "AUD-113",
+    "network",
+    "Enroll an externally registered domain in organization DNS"
+  ],
+  ["AUD-114", "network", "Review domain registration before purchase"],
+  ["AUD-115", "network", "Track a registered domain’s renewal and expiry"],
+  ["AUD-116", "data", "Create an application in a WebSocket cluster"],
+  [
+    "AUD-117",
+    "data",
+    "Allocate WebSocket connection capacity across applications"
+  ],
+  [
+    "AUD-118",
+    "governance",
+    "Link a centrally managed secret to specific environments"
+  ],
+  [
+    "AUD-119",
+    "delivery",
+    "Check secret compatibility before a deployment rollback"
+  ],
+  [
+    "AUD-120",
+    "observability",
+    "Route organization alerts to shared Slack channels"
+  ],
+  [
+    "AUD-121",
+    "runtime",
+    "Review whether the framework scheduler can run while compute sleeps"
+  ],
+  [
+    "AUD-122",
+    "observability",
+    "Explain the next scheduled command run and failure alerts"
+  ],
+  ["AUD-123", "runtime", "Set a time-based compute capacity override"],
+  [
+    "AUD-124",
+    "integrations",
+    "Inspect and retry a deployment webhook delivery"
+  ],
+  [
+    "AUD-125",
+    "integrations",
+    "Coordinate rotation of a deployment webhook signing secret"
+  ],
+  ["AUD-126", "observability", "Inspect an individual error occurrence"],
+  ["AUD-127", "observability", "Merge or unmerge similar issues"],
+  ["AUD-128", "delivery", "Diagnose a post-deploy command failure"],
+  ["AUD-129", "delivery", "Create a preview for an already-open pull request"],
+  ["AUD-130", "delivery", "See missing runtime dependencies before deploying"],
+  ["AUD-131", "workspace", "Triage an environment from a phone"],
+  ["AUD-132", "data", "Manage a bucket access key independently of workloads"],
+  ["AUD-133", "data", "Inspect and change a bucket’s CORS policy"],
+  [
+    "AUD-134",
+    "integrations",
+    "Enforce read-only access for existing agent connections"
+  ],
+  ["AUD-135", "data", "Review an available database engine upgrade"],
+  ["AUD-136", "data", "Export data from a restored database snapshot"],
+  [
+    "AUD-137",
+    "governance",
+    "Estimate recurring workload cost before provisioning"
+  ],
+  [
+    "AUD-138",
+    "network",
+    "Allow selected environments to reach an internal service"
+  ],
+  [
+    "AUD-139",
+    "network",
+    "Request and verify external private network connectivity"
+  ],
+  [
+    "AUD-140",
+    "observability",
+    "Check for a regional platform incident during triage"
+  ],
+  ["AUD-141", "network", "Reconcile DNS records before delegating nameservers"],
+  ["AUD-142", "network", "Edit operator-owned DNS records in a hosted zone"],
+  ["AUD-143", "delivery", "Test tenant subdomains in a pull request preview"],
+  [
+    "AUD-144",
+    "delivery",
+    "Identify a working-directory change when a build system rolls out"
+  ],
+  [
+    "AUD-145",
+    "runtime",
+    "Verify full-measure Statamic caching after deployment"
+  ],
+  [
+    "AUD-146",
+    "network",
+    "Review shared outbound address changes before an allowlist cutover"
+  ],
+  ["AUD-147", "data", "Create a database user with explicit database access"],
+  [
+    "AUD-148",
+    "network",
+    "Move hosted DNS to another provider without interrupting traffic"
+  ],
+  [
+    "AUD-149",
+    "governance",
+    "Connect an organization identity provider and verify access removal"
+  ],
+  [
+    "AUD-150",
+    "delivery",
+    "Choose static serving and build output before creating an application"
+  ],
+  [
+    "AUD-151",
+    "integrations",
+    "Trace Model Gateway usage and detect organization credit exhaustion"
+  ],
+  [
+    "AUD-152",
+    "integrations",
+    "Attach a transactional email sender and verify effective credentials"
+  ]
+]

@@ -1,0 +1,14 @@
+{
+  "scope": "ops-data",
+  "task": "43a76953-5dd9-817b-a0d5-e70de75789b2",
+  "decision": "approved",
+  "contributors": [
+    "domain-repair",
+    "historical-data",
+    "iris-coordinator"
+  ],
+  "reviewer": "operations-milestone-review",
+  "fresh_context": true,
+  "digest": "68d4a0466f307efd5391fbe0edb8371568a25bbf0213e4e6ef01d95fed83cf17",
+  "evidence": "Independently inspected retained dataset history, snapshot isolation, schema recording, scoped resource selection and time bounds. All 9 data tests passed; digest matched before and after."
+}

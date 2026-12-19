@@ -1,0 +1,21 @@
+{
+  "scope": "browser-tests",
+  "task": "43a76953-5dd9-81fd-9a70-c7d091cd5658",
+  "decision": "approved",
+  "contributors": [
+    "header-tests",
+    "iris-drilldown-tests",
+    "mobile-fit-tests",
+    "oauth_tests",
+    "palette-tests",
+    "permission-tests",
+    "retirement-tests",
+    "shell-qa-tests",
+    "version-tests",
+    "workspace-tests"
+  ],
+  "reviewer": "header-path-signoff",
+  "fresh_context": true,
+  "digest": "58ee82ec71ad8a4a19fae70fe6a72ea15cb5a33c952ed2e5bbdbf27c4db778fa",
+  "evidence": "Independent node --test tests/tunnel.test.js passed, with full mock session workflows at 1400, 390 and 320px. Verified rendered label bounds including Account, unobscured controls, keyboard menu and restored focus, restricted role and nested sandbox return, exact signed session restored by Exit QA, and revoked session after Sign out. Scope digest matched before and after."
+}

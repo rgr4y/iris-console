@@ -1,0 +1,29 @@
+{
+  "scope": "ui-feedback",
+  "task": "43a76953-5dd9-81d3-bb1f-eae23d240db7",
+  "decision": "approved",
+  "contributors": [
+    "editor-theme",
+    "header-cleanup",
+    "iris-coordinator",
+    "iris-drilldown",
+    "metrics",
+    "mobile-fit",
+    "operations",
+    "palette-fix",
+    "permission-help",
+    "releases",
+    "shell-qa",
+    "sol-operations",
+    "tables",
+    "terra-chart",
+    "terra-release",
+    "version-editor",
+    "views_fixes",
+    "workspace-ui"
+  ],
+  "reviewer": "editor-card-signoff",
+  "fresh_context": true,
+  "digest": "77034d7cec89c85986f826a21e4f944305626c8ead24ff4957a794c1bfc60dc3",
+  "evidence": "Independently inspected Nuxt UI UModal/UCard, responsive classes and dark/light viewport captures. The node focused suite passed all four tests including 390px and 1440px protected CodeMirror flows. Digest matched before and after."
+}

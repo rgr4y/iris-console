@@ -1,0 +1,112 @@
+{
+  "AUD-013": {
+    "view": "deployments",
+    "check": "Inspect active and historical releases; select Inspect phases for warning and failed rows.",
+    "remaining": "Verify provider commit navigation and live loading states."
+  },
+  "AUD-014": {
+    "view": "deployments",
+    "check": "Inspect warning, failed and canceled phase evidence and redacted output.",
+    "remaining": "Verify redacted provider logs and copy in a disposable environment."
+  },
+  "AUD-015": {
+    "view": "deployments",
+    "check": "Review staged settings, deploy with success, failure, queued or unknown, then reconcile.",
+    "remaining": "Verify actual provider operation, image and migrations in a disposable environment."
+  },
+  "AUD-016": {
+    "view": "deployments",
+    "check": "Redeploy a selected release and inspect its commit and origin.",
+    "remaining": "Review staged versus applied settings on deploy; verify rebuild against a provider."
+  },
+  "AUD-017": {
+    "view": "deployments",
+    "check": "Queue, advance to building, cancel as admin; verify cancellation is unavailable once deploying.",
+    "remaining": "Verify provider race and granular permissions live."
+  },
+  "AUD-018": {
+    "view": "deployments",
+    "check": "Compare rollback bindings and current/proposed traffic; route to a healthy revision.",
+    "remaining": "Verify real traffic and health; configuration recovery remains separate."
+  },
+  "AUD-019": {
+    "view": "deployments",
+    "check": "Stage branch and push policy; test disabled, nonmatching and matching pushes and token issuance failure.",
+    "remaining": "Verify read-only token issuance and expiry live."
+  },
+  "AUD-020": {
+    "view": "deployments",
+    "check": "Stage pipeline profiles and simulate failed versus successful required migration.",
+    "remaining": "Provider-owned build and command execution remain live-only."
+  },
+  "AUD-021": {
+    "view": "deployments",
+    "check": "Inspect deployment event binding and open Deployment webhooks for endpoint transport.",
+    "remaining": "Integrations owns receiver, signature and replay simulation; verify real delivery live."
+  },
+  "AUD-022": {
+    "view": "deployments",
+    "check": "Create two rules with separate database, cache, storage, linked-secret reference and monitoring choices; enroll previews and close a PR.",
+    "remaining": "Verify replication, linked-secret access and teardown in a disposable environment."
+  },
+  "AUD-023": {
+    "view": "deployments",
+    "check": "Stage a deployed digest to an authorized target, deploy it there and record smoke checks.",
+    "remaining": "Verify actual immutable registry digest, traffic and smoke checks live."
+  },
+  "AUD-084": {
+    "view": "deployments",
+    "check": "Inspect fixture-detected manifests and stage a relative application root.",
+    "remaining": "Verify detected repository manifests against provider data."
+  },
+  "AUD-085": {
+    "view": "deployments",
+    "check": "Stage a package and inspect static build-only versus process availability after deployment.",
+    "remaining": "Verify runtime and plan eligibility and inspect the package in a real artifact."
+  },
+  "AUD-100": {
+    "view": "deployments",
+    "check": "Plan a region target; progress provision, migration, smoke, routing and cleanup; retry a failed step.",
+    "remaining": "Domain routing and real infrastructure operations remain with their owning domains."
+  },
+  "AUD-102": {
+    "view": "deployments",
+    "check": "Review applied versus intended settings, stage edits during a queued run and reconcile.",
+    "remaining": "Verify real concurrent configuration and dependent resource changes live."
+  },
+  "AUD-119": {
+    "view": "deployments",
+    "check": "Compare destination environment-variable and mounted-secret binding modes without values.",
+    "remaining": "Actual access and secret-version compatibility checks remain live-only."
+  },
+  "AUD-128": {
+    "view": "deployments",
+    "check": "Deploy with post-failure and inspect traffic and post-deploy phase independently; follow logs link.",
+    "remaining": "Verify real post-deploy logs and event deliveries in a disposable environment."
+  },
+  "AUD-129": {
+    "view": "deployments",
+    "check": "Create a preview from an open PR outside the filter, update on push and close it.",
+    "remaining": "Verify repository events and teardown live."
+  },
+  "AUD-130": {
+    "view": "deployments",
+    "check": "Simulate repository pushes with missing, outdated, satisfied and disabled dependencies.",
+    "remaining": "Connect warning to actual repository package detection."
+  },
+  "AUD-143": {
+    "view": "deployments",
+    "check": "Enable wildcard for a new preview; record pending, failed or ready, verify tenant and escalate a deeper host.",
+    "remaining": "Verify certificate readiness, HTTPS and cleanup in a disposable repository."
+  },
+  "AUD-144": {
+    "view": "deployments",
+    "check": "Compare old and new paths, refresh cache only, and confirm the next release resolves it.",
+    "remaining": "Verify actual persisted paths and runtime traces live."
+  },
+  "AUD-150": {
+    "view": "deployments",
+    "check": "Inspect fixture defaults; stage static output, use empty root and simulate a missing output build.",
+    "remaining": "Verify creation-time defaults and publishing against provider data."
+  }
+}

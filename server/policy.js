@@ -5,6 +5,8 @@ export const catalog = {
   "logs.read": "Read filtered runtime logs",
   "inventory.read": "Inspect data, networking and registry metadata",
   "secrets.list": "List secret names only",
+  "secrets.reveal": "Reveal fixture secret versions",
+  "secrets.edit": "Create fixture secret versions",
   "releases.read": "Inspect builds and revisions",
   "releases.rollback": "Route web traffic to an existing revision",
   "jobs.run": "Execute the fixed migration job without overrides",
@@ -20,7 +22,11 @@ export const sets = {
   Maintenance: ["jobs.run", "audit.read", "secrets.list"],
 };
 const all = Object.keys(catalog);
-const operator = all.filter((key) => !key.startsWith("access."));
+const operator = all.filter(
+  (key) =>
+    !key.startsWith("access.") &&
+    !["secrets.reveal", "secrets.edit"].includes(key),
+);
 function person(id, name, base, groups, grants = []) {
   return {
     id,
@@ -51,6 +57,8 @@ export const people = [
   person("admin", "Rob · Admin", all, Object.keys(sets), [
     "access.read",
     "access.update",
+    "secrets.reveal",
+    "secrets.edit",
   ]),
 ];
 export function effective(user) {
@@ -76,7 +84,8 @@ export function edit(actor, user, body) {
     items.every((item) => typeof item === "string" && options.includes(item)) &&
     new Set(items).size === items.length;
   check(
-    valid(body.sets, Object.keys(sets)) &&
+    Object.keys(body).length === 3 &&
+      valid(body.sets, Object.keys(sets)) &&
       valid(body.grants, user.base) &&
       valid(body.denies, all) &&
       !body.grants.some((key) => body.denies.includes(key)),

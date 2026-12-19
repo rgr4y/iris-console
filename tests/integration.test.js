@@ -1,7 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { once } from "node:events";
+import {
+  startFixture,
+  verifyFormattedJson,
+  startBrowser,
+  monitorPage,
+  choose,
+  navigate,
+} from "./helpers/fixture.js";
 const base = "http://127.0.0.1:4784";
 const root = "/v2/projects/notarydash/locations/us-west1";
 const web = root + "/services/notarydash-web";
@@ -31,12 +37,7 @@ async function call(
   return result;
 }
 test("Mock Google resources, least privilege and browser flows", async (t) => {
-  const server = spawn(process.execPath, ["server/index.js", "--ephemeral"], {
-    env: { ...process.env, PORT: "4784" },
-    stdio: ["ignore", "pipe", "inherit"],
-  });
-  t.after(() => server.kill());
-  await once(server.stdout, "data");
+  await startFixture(t, 4784);
   const endpoint =
     web +
     "?updateMask=template.scaling.minInstanceCount,template.scaling.maxInstanceCount";
@@ -127,77 +128,142 @@ test("Mock Google resources, least privilege and browser flows", async (t) => {
   );
   await call(endpoint, "admin", "PATCH", body, 409);
   assert.equal((await call(web)).template.scaling.minInstanceCount, 2);
-  const { chromium } = await import("playwright");
-  const browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM,
-  });
-  t.after(() => browser.close());
+  const browser = await startBrowser(t, process.env.IRIS_BROWSER);
   for (const width of [1440, 390]) {
     const page = await browser.newPage({ viewport: { width, height: 980 } });
-    const errors = [];
-    page.on("pageerror", (err) => errors.push(err.message));
-    page.on("console", (msg) => {
-      if (msg.type() === "error") console.log(msg.text().slice(0, 180));
-    });
-    page.setDefaultTimeout(4000);
+    const errors = monitorPage(page);
+    async function capture(name) {
+      if (process.env.IRIS_SCREENSHOTS !== "1") return;
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({
+        path: "docs/" + name + "-" + width + ".png",
+        animations: "disabled",
+        fullPage: name !== "permission-review",
+      });
+    }
     await page.goto(base);
     await page.locator("h1").waitFor();
     await page.evaluate(() => document.fonts.ready);
-    await page.screenshot({
-      path: "docs/overview-" + width + ".png",
-      fullPage: true,
-    });
+    await capture("overview");
+    await page.getByLabel("Toggle color mode").click();
+    await page.locator("html.dark").waitFor();
+    await capture("overview-dark");
+    await page.getByLabel("Toggle color mode").click();
+    await page.locator("html.light").waitFor();
+    if (width === 1440) {
+      assert((await page.locator("svg.links path").count()) > 0);
+    }
+    await page
+      .getByRole("button", { name: "Data & services", exact: true })
+      .click();
+    await page.getByRole("menuitem", { name: "Storage buckets" }).click();
+    await page
+      .getByText("Local configuration only", { exact: false })
+      .waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator("[role=dialog]").waitFor({ state: "hidden" });
+    await page.getByRole("button", { name: /Database.*MySQL/ }).click();
+    await page.getByText("Resource JSON").waitFor();
+    await verifyFormattedJson(page.getByRole("dialog"));
+    await page
+      .locator("[role=dialog] pre")
+      .getByText(/MYSQL_8_4/)
+      .or(page.locator("[role=dialog] pre").filter({ hasText: "MYSQL_8_4" }))
+      .first()
+      .waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator("[role=dialog]").waitFor({ state: "hidden" });
     const go = async (route) => {
       console.log(width, route);
-      await page.locator('[href="#' + route + '"]').click();
-      await page
-        .locator('[aria-current=page][href="#' + route + '"]')
-        .waitFor();
+      await navigate(page, route);
       assert(
         await page.evaluate(() => document.body.scrollWidth <= innerWidth),
         route + " overflow",
       );
     };
+    await go("monitoring");
     await go("access");
-    await page.screenshot({
-      path: "docs/access-" + width + ".png",
-      fullPage: true,
-    });
+    await page.getByRole("checkbox").first().waitFor();
+    await capture("access");
     if (width === 1440) {
+      await choose(page, "Override for compute.scale", "Grant");
+      await page.getByRole("button", { name: "Review changes" }).click();
+      const dialog = page.getByRole("dialog", { name: "Review permissions" });
+      await dialog
+        .getByRole("heading", { name: "Gains access" })
+        .locator("..")
+        .getByText("compute.scale", { exact: true })
+        .waitFor();
+      assert(
+        !(await call("/api/session", "alex")).permissions.includes(
+          "compute.scale",
+        ),
+      );
+      await capture("permission-review");
+      await dialog.getByRole("button", { name: "Save changes" }).click();
       await page
-        .locator('[aria-label="Override for compute.scale"]')
-        .selectOption("grant");
-      await page.getByText("Save changes").click();
-      await page.getByText(/Simulation saved/).waitFor();
-      await page.locator("header select").selectOption("alex");
+        .getByText(/Simulation saved · alex/)
+        .first()
+        .waitFor();
+      await choose(page, "Demo identity", "Alex · Developer");
       await page.locator('[href="#access"]').waitFor({ state: "detached" });
       await go("services");
       await page
         .locator('[aria-label="Set scaling for notarydash-web"]')
         .click();
       await page.locator("input[type=number]").first().fill("3");
-      page.once("dialog", (d) => d.accept());
-      await page.getByText("Review scaling").click();
-      await page.getByText(/Simulation saved/).waitFor();
+      await page
+        .getByRole("button", { name: "Review scaling", exact: true })
+        .click();
+      await page
+        .getByRole("button", { name: "Confirm scaling", exact: true })
+        .click();
+      await page
+        .getByText(/Simulation saved · notarydash-web$/)
+        .first()
+        .waitFor();
       assert.equal((await call(web)).template.scaling.minInstanceCount, 3);
-      await page.locator("header select").selectOption("admin");
+      await choose(page, "Demo identity", "Rob · Admin");
       await page.locator('[href="#access"]').waitFor();
+    } else {
+      await choose(page, "Override for compute.scale", "Deny");
+      await page.getByRole("button", { name: "Review changes" }).click();
+      const dialog = page.getByRole("dialog", { name: "Review permissions" });
+      await dialog.getByRole("heading", { name: "Loses access" }).waitFor();
+      await capture("permission-review");
+      const before = await call("/api/session", "alex");
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      await dialog.waitFor({ state: "hidden" });
+      const after = await call("/api/session", "alex");
+      assert.equal(before.version, after.version);
+      assert(after.permissions.includes("compute.scale"));
     }
     await go("services");
-    await page.locator("summary").first().click();
-    await page.locator("pre").first().waitFor();
+    await page
+      .getByRole("button", { name: "API response", exact: true })
+      .first()
+      .click();
+    await verifyFormattedJson(page);
     await go("releases");
     if (width === 1440) {
       await page.getByText("Rollback", { exact: true }).first().click();
       await page.getByText("Confirm rollback").click();
-      await page.getByText(/Simulation saved/).waitFor();
+      await page
+        .getByText(/Simulation saved · notarydash-web-00041/)
+        .first()
+        .waitFor();
       assert.match((await call(web)).traffic[0].revision, /00041/);
       await page.getByText("Run migration", { exact: true }).click();
       await page.getByText("Confirm migration run").click();
-      await page.getByText(/Simulation saved · notarydash-migrate/).waitFor();
+      await page
+        .getByText(/Simulation saved · notarydash-migrate/)
+        .first()
+        .waitFor();
     }
     for (const pageName of ["logs", "storage", "audit", "settings"])
       await go(pageName);
+    await page.getByRole("switch", { name: /Interface sounds/ }).waitFor();
+    await capture("feedback");
     await page.getByText("Check fixture permissions").click();
     await page.getByText("Granted", { exact: true }).first().waitFor();
     assert.deepEqual(errors, []);

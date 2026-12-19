@@ -1,0 +1,4 @@
+interface:
+  display_name: "Iris · Motion and sound"
+  short_description: "Add restrained motion and opt-in interface audio"
+  default_prompt: "Use $iris-feedback to test an interaction cue in Iris with sound off and reduced motion enabled."

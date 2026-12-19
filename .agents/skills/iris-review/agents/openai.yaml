@@ -1,0 +1,4 @@
+interface:
+  display_name: "Iris · Independent review"
+  short_description: "Review an exact submission with fresh context"
+  default_prompt: "Use $iris-review to independently verify an Iris submission and record the decision."

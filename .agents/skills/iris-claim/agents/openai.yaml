@@ -1,0 +1,4 @@
+interface:
+  display_name: "Iris · Claim work"
+  short_description: "Claim one scoped Notion story and keep it current"
+  default_prompt: "Use $iris-claim to pick up an eligible, non-conflicting task from the Iris backlog."

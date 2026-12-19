@@ -1,0 +1,14 @@
+{
+  "scope": "ops-delivery",
+  "task": "43a76953-5dd9-8125-9855-f90f5d7f20b6",
+  "decision": "approved",
+  "contributors": [
+    "artifact-review",
+    "delivery-accuracy",
+    "delivery-ops"
+  ],
+  "reviewer": "artifact-provenance-review",
+  "fresh_context": true,
+  "digest": "c839b954396e8773be62d8b82abe588c1991bb80b21e92be6e8416ad27ee1cd0",
+  "evidence": "Independent review: inspected artifact resolution, current configuration and pipeline preview, lineage, branch and confirmation binding; 56 delivery tests passed including promotion and stale review; digest matched before and after."
+}

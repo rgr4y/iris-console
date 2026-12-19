@@ -1,0 +1,92 @@
+{
+  "AUD-033": {
+    "view": "health",
+    "check": "Filter the window and simulate denied, delayed, no-data and zero states with split serving traffic.",
+    "remaining": "Validate provider freshness, exact metrics, native links and real split traffic in a disposable environment."
+  },
+  "AUD-034": {
+    "view": "requests",
+    "check": "Change domain, allowed or blocked, time and sort by status or P95.",
+    "remaining": "Verify metric definitions against authorized provider data."
+  },
+  "AUD-035": {
+    "view": "resource-metrics",
+    "check": "Select the service or worker and inspect samples under different source and time responses.",
+    "remaining": "Expanded chart interaction and real time-series links."
+  },
+  "AUD-036": {
+    "view": "logs",
+    "check": "Filter the scope, page backward or return to latest, then start, pause and resume after a simulated suppression gap.",
+    "remaining": "Verify live provider tail, interruption recovery and native query parity against an approved source."
+  },
+  "AUD-037": {
+    "view": "queue-health",
+    "check": "Compare throughput, duration, memory and workers for a mapped queue, unmapped queue and stopped workload; inspect historical failure logs.",
+    "remaining": "Check real Cloud Tasks backlog and worker metrics."
+  },
+  "AUD-038": {
+    "view": "issues",
+    "check": "Mark Pending deploy, verify rollback and failed builds leave it pending, then deploy successfully and simulate recurrence.",
+    "remaining": "Validate grouping and deployment transitions with provider-generated occurrences."
+  },
+  "AUD-039": {
+    "view": "alerts",
+    "check": "Acknowledge and reopen an alert, check actor and timestamp history, and navigate to linked scoped evidence.",
+    "remaining": "Verify ingestion and acknowledgment against an approved incident source."
+  },
+  "AUD-040": {
+    "view": "shared-slack-routing",
+    "check": "Preview scoped category routing and simulated receipt; separately configure and verify a log drain.",
+    "remaining": "Verify routing and supported destinations with approved test messages."
+  },
+  "AUD-072": {
+    "view": "personal-notifications",
+    "check": "Set organization and application defaults, override one environment category, observe mixed inherited settings, then preview successful and failed events.",
+    "remaining": "Verify email delivery in an approved account."
+  },
+  "AUD-087": {
+    "view": "log-drain",
+    "check": "Configure a drain, reconcile denied writer or delayed delivery, then verify a fixture receipt or disable the drain.",
+    "remaining": "Approved real sink, destination access and cost validation."
+  },
+  "AUD-108": {
+    "view": "application-traces",
+    "check": "Enable fixture tracing, inspect scoped synthetic traces and delayed or denied states, then navigate to correlated logs.",
+    "remaining": "Verify provider navigation, authorized setup and telemetry ingest."
+  },
+  "AUD-110": {
+    "view": "health",
+    "check": "Compare visits, views and audience estimates across filters and unavailable source states.",
+    "remaining": "Validate timestamp and metric definitions against the provider."
+  },
+  "AUD-112": {
+    "view": "requests",
+    "check": "Open exact structured route logs from a status-filtered path, inspect a literal path fallback, then return to the scoped request filter.",
+    "remaining": "Validate structured route attribution with an approved provider."
+  },
+  "AUD-120": {
+    "view": "shared-slack-routing",
+    "check": "Set shared category rules and channel overrides, simulate test receipts, remove and restore a destination, and revoke and reauthorize the workspace.",
+    "remaining": "Verify real channel availability, authorized reauthentication and receipt."
+  },
+  "AUD-122": {
+    "view": "command-alerts",
+    "check": "Set fixed UTC time or validated numeric cron, confirm the next eligible run, and simulate deduplication reset after success.",
+    "remaining": "Verify provider-specific scheduling, supported cron dialect and alerts."
+  },
+  "AUD-126": {
+    "view": "issues",
+    "check": "Select a sanitized occurrence, expand surrounding fixture frames tied to a synthetic commit, and compare missing source and user evidence.",
+    "remaining": "Verify deployed source attribution and redaction on sanctioned fixtures."
+  },
+  "AUD-127": {
+    "view": "issues",
+    "check": "Merge the two matching invoice issue groups, inspect retained occurrences and then unmerge.",
+    "remaining": "Validate accidental grouping and authorization using disposable real groups."
+  },
+  "AUD-140": {
+    "view": "regional-incidents",
+    "check": "Compare relevant, unrelated and unavailable provider fixture bulletins.",
+    "remaining": "Approved provider status links, check timestamps and live service relevance."
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "AUD-063": {
+    "view": "integrations",
+    "check": "Review organization provider access and compare approved, denied, unavailable, disconnected and acknowledged fixture outcomes.",
+    "remaining": "Approved provider OAuth and delivery verification."
+  },
+  "AUD-064": {
+    "view": "api-mcp-access",
+    "check": "Compare token inventory, organization policy, personal grants and member permissions with allowed and denied audit decisions.",
+    "remaining": "Verify approved production-equivalent provider policy and audit shapes in a disposable account."
+  },
+  "AUD-065": {
+    "view": "integration-eligibility",
+    "check": "Review waitlist, private networking plan gates and alternatives; compare gateway enablement scenarios.",
+    "remaining": "Confirm approved account entitlement, vendor limits and deployment suitability."
+  },
+  "AUD-071": {
+    "view": "source-provider-access",
+    "check": "Authorize and revoke an identity, rotate the organization connection generation, and compare accessible repositories.",
+    "remaining": "Approved source provider canary with real membership permissions."
+  },
+  "AUD-083": {
+    "view": "api-mcp-access",
+    "check": "Issue metadata scoped to one principal and environment, then test expiry, revocation and wrong-scope requests.",
+    "remaining": "Approved token issuance and revocation verification without recording credentials."
+  },
+  "AUD-086": {
+    "view": "transactional-email",
+    "check": "Connect the fixture provider, register an approved synthetic domain and retry missing, wrong or pending DNS records independently.",
+    "remaining": "Actual provider consent, DNS and authorized sender verification."
+  },
+  "AUD-090": {
+    "view": "source-provider-access",
+    "check": "Review self-hosted fixture prerequisites, authorize users with different repository permissions and verify reconnect invalidates old grants.",
+    "remaining": "Approved self-hosted instance registration, TLS review and user OAuth."
+  },
+  "AUD-091": {
+    "view": "model-gateway",
+    "check": "Compare waitlist and enabled fixtures, stage and deploy attachments, rotate or detach a shared key, and deny revocation while consumers remain.",
+    "remaining": "Actual provider key accounting and deployment acceptance on an enabled test project."
+  },
+  "AUD-093": {
+    "view": "integration-eligibility",
+    "check": "Compare Preview and Enterprise gates, source requirements, fixture capacity, startup ownership and cleanup history.",
+    "remaining": "Vendor dashboard authorization, actual plan pricing and cleanup validation."
+  },
+  "AUD-124": {
+    "view": "deployment-webhooks",
+    "check": "Review separate event and attempt identifiers, receiver failure or timeout, ping and retry deduplication.",
+    "remaining": "Actual receiver acknowledgment and retry/idempotency verification on an approved endpoint."
+  },
+  "AUD-125": {
+    "view": "deployment-webhooks",
+    "check": "Rotate a signing generation, verify the old generation is rejected, synchronize the fixture receiver and ping the new generation.",
+    "remaining": "Approved receiver rotation and signature verification without exposing key values."
+  },
+  "AUD-134": {
+    "view": "api-mcp-access",
+    "check": "Enforce read-only MCP policy, confirm existing writes fail and new authorizations are limited; lift the policy and verify grants remain downgraded.",
+    "remaining": "Approved client integration test for existing and newly authorized connections."
+  },
+  "AUD-151": {
+    "view": "model-gateway",
+    "check": "Compare usage windows and pending data; exhaust credits across deployed keys and restore requests only after a settled fixture receipt.",
+    "remaining": "Approved provider usage attribution, organization credit settlement and automatic top-up behavior."
+  },
+  "AUD-152": {
+    "view": "transactional-email",
+    "check": "Stage a verified sender with new or reused key metadata and the selected application default, deploy, observe variable precedence, test the fixture receipt, then detach one consumer and compare disconnect. Confirm restricted viewers and action choices omit other environments and their credentials.",
+    "remaining": "Actual approved recipient delivery and provider-generated credentials under disposable scope."
+  }
+}

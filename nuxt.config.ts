@@ -1,0 +1,103 @@
+import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
+const themeIcons = Array.from(
+  readFileSync(
+    new URL("./app/app.config.ts", import.meta.url),
+    "utf8",
+  ).matchAll(/i-heroicons-([a-z0-9-]+)/g),
+  (match) => match[1],
+);
+export default defineNuxtConfig({
+  compatibilityDate: "2025-12-01",
+  ssr: false,
+  hooks: {
+    // Firefox applies default-src to speculative fetches. Load secondary views on demand.
+    "build:manifest"(manifest) {
+      for (const asset of Object.values(manifest)) asset.prefetch = false;
+    },
+  },
+  devServer: { host: "0.0.0.0", port: 4786 },
+  nitro: { preset: "node-listener", serveStatic: true },
+  serverHandlers: [
+    "/healthz",
+    "/api/**",
+    "/v1/**",
+    "/v2/**",
+    "/v3/**",
+    "/compute/**",
+  ].map((route) => ({
+    route,
+    handler: fileURLToPath(new URL("./server/runtime/api.js", import.meta.url)),
+  })),
+  vite: {
+    server: {
+      fs: {
+        // Keep Vite's defaults and exclude local fixture state and agent leases.
+        deny: [
+          ".env",
+          ".env.*",
+          "*.{crt,pem,key,p12,pfx,cer,der}",
+          ".npmrc",
+          ".yarnrc.yml",
+          "**/.git/**",
+          "**/.local/**",
+          "**/.secrets/**",
+          "**/client_secret_*.json",
+          "**/queue/**",
+          "**/*.sqlite*",
+          "**/.agents/**",
+        ],
+      },
+    },
+  },
+  devtools: { enabled: false },
+  telemetry: false,
+  modules: ["@nuxt/ui"],
+  ui: { fonts: false, colorMode: true },
+  colorMode: { preference: "light" },
+  css: ["~/main.css", "~/theme.css"],
+  icon: {
+    provider: "none",
+    clientBundle: {
+      scan: false,
+      icons: [
+        "heroicons:square-3-stack-3d",
+        ...themeIcons.map((name) => "heroicons:" + name),
+        ...[
+          "speaker-wave",
+          "speaker-x-mark",
+          "lock-closed",
+          "check-circle",
+          "squares-2x2",
+          "server",
+          "square-3-stack-3d",
+          "command-line",
+          "circle-stack",
+          "users",
+          "clock",
+          "play",
+          "cog-6-tooth",
+          "chart-bar",
+          "server-stack",
+          "globe-alt",
+          "radio",
+          "queue-list",
+          "document-text",
+          "bolt",
+          "archive-box",
+          "cube",
+          "arrow-path",
+          "arrow-right",
+          "x-mark",
+          "check",
+          "chevron-down",
+          "chevron-right",
+          "arrow-path",
+          "cloud",
+        ].map((name) => "heroicons:" + name),
+      ],
+    },
+  },
+  app: { head: { htmlAttrs: { lang: "en" }, title: "Iris · NotaryDash" } },
+  experimental: { appManifest: false },
+});

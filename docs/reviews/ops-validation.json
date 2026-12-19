@@ -1,0 +1,12 @@
+{
+  "scope": "ops-validation",
+  "task": "43a76953-5dd9-8118-a81b-da74266e334f",
+  "decision": "approved",
+  "contributors": [
+    "iris-coordinator"
+  ],
+  "reviewer": "core-domain-check",
+  "fresh_context": true,
+  "digest": "40d65c721faebce58682dbb64f4fb7e5ce165edc19483dba77a441faecfc1f17",
+  "evidence": "Independent source review of AUD-066 through AUD-068, boundary and rehearsal failure tests; node tests and Prettier passed. Real provider testing excluded."
+}

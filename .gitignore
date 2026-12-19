@@ -10,3 +10,15 @@ __pycache__/
 docs/*.zip
 docs/*.small.png
 .DS_Store
+
+.nuxt/
+.output/
+.data/
+.cache/
+coverage/
+test-results/
+playwright-report/
+docs/.preview/
+
+.secrets/
+client_secret_*.json

@@ -1,0 +1,12 @@
+{
+  "scope": "ops-network",
+  "task": "43a76953-5dd9-817a-8320-e229d992393f",
+  "decision": "approved",
+  "contributors": [
+    "iris-coordinator"
+  ],
+  "reviewer": "core-domain-check",
+  "fresh_context": true,
+  "digest": "17f6b6401139abb364701d227f9f68bf5b617d514e6a2de94256fa677e1c325e",
+  "evidence": "Reviewed simulated route ownership, DNS migration, edge policy and private connectivity, including failure and role tests. Node tests and Prettier passed; real providers excluded."
+}
