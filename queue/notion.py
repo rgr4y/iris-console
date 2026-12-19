@@ -63,8 +63,8 @@ def reconcile(db, tasks):
                 raise ValueError('duplicate story ID')
             ids.add(identity)
             current = db.execute("SELECT scope,status FROM tasks WHERE id=?", (identity,)).fetchone()
-            if current and current['status'] == 'claimed' and current['scope'] != task['scope']:
-                db.execute("UPDATE tasks SET status='ready',token=NULL,owner=NULL,reported_at=NULL WHERE id=?", (identity,))
+            if current and current['status'] in ('claimed', 'review', 'reviewing') and current['scope'] != task['scope']:
+                db.execute("UPDATE tasks SET status='ready',token=NULL,owner=NULL,review_token=NULL,reviewer=NULL,digest=NULL,reported_at=NULL WHERE id=?", (identity,))
             db.execute("""INSERT INTO tasks(id,title,scope,notion_url,priority)
                 VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
                 title=excluded.title, scope=excluded.scope, notion_url=excluded.notion_url,
@@ -73,7 +73,7 @@ def reconcile(db, tasks):
             db.execute("INSERT OR IGNORE INTO notion_managed VALUES (?)", (identity,))
         for row in db.execute("SELECT id FROM notion_managed").fetchall():
             if row['id'] not in ids:
-                db.execute("UPDATE tasks SET status='withdrawn', token=NULL, owner=NULL, reported_at=NULL WHERE id=? AND status != 'done'", (row['id'],))
+                db.execute("UPDATE tasks SET status='withdrawn', token=NULL, owner=NULL, review_token=NULL, reviewer=NULL, digest=NULL, reported_at=NULL WHERE id=? AND status != 'done'", (row['id'],))
         db.execute('COMMIT')
     except BaseException:
         db.execute('ROLLBACK')
