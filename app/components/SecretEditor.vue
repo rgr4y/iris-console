@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { secretLineEndings } from "../utils/secretLineEndings.mjs";
 import { EditorState } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
@@ -34,6 +35,7 @@ const editorReady = ref(false),
   previousVersion = ref<number | null>(null);
 let expiryTimer: ReturnType<typeof setTimeout> | undefined;
 let editor: EditorView | null = null;
+let lineEndings: ReturnType<typeof secretLineEndings> | null = null;
 let generation = 0;
 let refreshRequired = false;
 const eligible = computed(
@@ -88,6 +90,7 @@ function clear() {
   generation++;
   editor?.destroy();
   editor = null;
+  lineEndings = null;
   metadata.value = null;
   reviewing.value = false;
   saved.value = false;
@@ -159,14 +162,7 @@ async function reveal() {
       result.version !== metadata.value?.version
     )
       return;
-    if (
-      /\r(?!\n)/.test(result.value) ||
-      (result.value.includes("\r\n") && /(?<!\r)\n/.test(result.value))
-    ) {
-      error.value =
-        "This value uses mixed line endings and cannot be edited safely.";
-      return;
-    }
+    lineEndings = secretLineEndings(result.value);
     await nextTick();
     if (!editorHost.value || current !== generation) return;
     editor?.destroy();
@@ -183,18 +179,16 @@ async function reveal() {
         ),
       );
     };
-    measure(result.value);
+    measure(lineEndings.doc);
     editor = new EditorView({
       parent: editorHost.value,
       state: EditorState.create({
-        doc: result.value,
+        doc: lineEndings.doc,
         extensions: [
           EditorView.updateListener.of((update) => {
             if (update.docChanged) measure(update.state.sliceDoc());
           }),
-          EditorState.lineSeparator.of(
-            result.value.includes("\r\n") ? "\r\n" : "\n",
-          ),
+          ...lineEndings.extensions,
           lineNumbers(),
           history(),
           keymap.of([...defaultKeymap, ...historyKeymap]),
@@ -206,15 +200,31 @@ async function reveal() {
         ],
       }),
     });
+    if (lineEndings.serialize(editor.state) !== result.value)
+      throw new Error("Cannot preserve value");
     editorReady.value = true;
   } catch {
-    if (current === generation) error.value = "Could not load the test value.";
+    if (current === generation) {
+      editor?.destroy();
+      editor = null;
+      lineEndings = null;
+      editorReady.value = false;
+      error.value = "Could not load the test value safely.";
+    }
   } finally {
     if (current === generation) loading.value = false;
   }
 }
 function review() {
-  if (!editor) return;
+  if (!editor || !lineEndings) return;
+  try {
+    lineEndings.serialize(editor.state);
+    error.value = "";
+  } catch {
+    error.value =
+      "These line endings cannot be saved safely. Undo or change the adjacent line breaks, then review again.";
+    return;
+  }
   editor.dom.remove();
   reviewing.value = true;
 }
@@ -224,7 +234,21 @@ async function back() {
   if (editor && editorHost.value) editorHost.value.appendChild(editor.dom);
 }
 async function save() {
-  if (!editor || !metadata.value || !eligible.value || loading.value) return;
+  if (
+    !editor ||
+    !lineEndings ||
+    !metadata.value ||
+    !eligible.value ||
+    loading.value
+  )
+    return;
+  try {
+    lineEndings.serialize(editor.state);
+  } catch {
+    error.value =
+      "These line endings cannot be saved safely. Go back and undo or change the adjacent line breaks.";
+    return;
+  }
   const current = generation;
   const baseVersion = metadata.value.version;
   loading.value = true;
@@ -232,13 +256,14 @@ async function save() {
   try {
     await request("/versions", {
       baseVersion,
-      value: editor.state.sliceDoc(),
+      value: lineEndings.serialize(editor.state),
       confirm: true,
     });
     refreshRequired = true;
     if (current !== generation) return;
     editor?.destroy();
     editor = null;
+    lineEndings = null;
     editorReady.value = false;
     reviewing.value = false;
     previousVersion.value = baseVersion;

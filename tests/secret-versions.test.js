@@ -273,6 +273,7 @@ for (const [port, width] of [
     await load.click();
     await editor.waitFor();
     const smallHeight = await scroller.evaluate((el) => el.clientHeight);
+    const smallWidth = await dialog.evaluate((el) => el.offsetWidth);
     const longLine = `  ${syntheticMarker}=${"x".repeat(300)}  `;
     const largeValue = longLine + "\n" + "Y=  x  \n".repeat(90);
     await editor.press("ControlOrMeta+a");
@@ -292,6 +293,7 @@ for (const [port, width] of [
         overflowY: getComputedStyle(el).overflowY,
         overflowX: getComputedStyle(el).overflowX,
         dialogHeight: modal.getBoundingClientRect().height,
+        dialogWidth: modal.offsetWidth,
         pageWidth: document.documentElement.scrollWidth,
         viewportHeight: window.innerHeight,
         viewportWidth: window.innerWidth,
@@ -300,6 +302,8 @@ for (const [port, width] of [
     assert.ok(layout.editorContentHeight > layout.editorHeight);
     assert.match(layout.overflowY, /^(auto|scroll)$/);
     assert.ok(layout.editorContentWidth > layout.editorWidth);
+    if (width === 1440) assert.ok(layout.dialogWidth > smallWidth);
+    assert.ok(layout.dialogWidth <= Math.ceil(0.9 * layout.viewportWidth));
     assert.match(layout.overflowX, /^(auto|scroll)$/);
     assert.ok(layout.editorHeight < layout.dialogHeight);
     assert.ok(layout.dialogHeight <= layout.viewportHeight);
@@ -378,3 +382,181 @@ for (const [port, width] of [
     assert.deepEqual(errors, []);
   });
 }
+
+test("protected CodeMirror preserves loaded line endings through history and save", async (t) => {
+  const base = await startFixture(t, 49238);
+  const browser = await startBrowser(t, process.env.IRIS_BROWSER);
+  const remainder = "\tNEXT=  kept  ";
+  const mixed = "\r\n" + remainder + "\nLAST=\r\r\n";
+  const cases = [
+    { name: "LF with UTF-8 BOM", tail: "\n" + remainder + "\n", bom: "\ufeff" },
+    {
+      name: "CRLF with a new line",
+      tail: "\r\n" + remainder + "\r\n",
+      enter: "\r\n",
+    },
+    // Enough short lines to expose sizing that treats every CR as inline text.
+    { name: "lone CR", tail: ("\r" + remainder).repeat(6) + "\r" },
+    { name: "mixed breaks restored by undo", tail: mixed, final: "undoDelete" },
+    { name: "mixed breaks removed by redo", tail: mixed, final: "redoDelete" },
+    {
+      name: "mixed terminal breaks restored by grouped undo",
+      tail: mixed,
+      final: "undoTerminal",
+    },
+  ];
+
+  for (const { name, tail, bom = "", enter, final } of cases) {
+    await t.test(name, async (caseTest) => {
+      const current = await call(base, secret);
+      // Keep fixture lines short regardless of the length of the test title.
+      const firstLine =
+        bom + "  " + syntheticMarker + "=é " + current.version + "  ";
+      const snapshot = await call(base, session);
+      const loaded = firstLine + tail;
+      await call(base, secret + "/versions", {
+        match: snapshot.version,
+        data: { baseVersion: current.version, value: loaded, confirm: true },
+      });
+      const seededVersion = current.version + 1;
+      const savedVersion = seededVersion + 1;
+      const page = await browser.newPage();
+      caseTest.after(() => page.context().close());
+      const errors = monitorPage(page);
+      const assertStorageClean = async () => {
+        const storage = await page.context().storageState({ indexedDB: true });
+        const sessionValues = await page.evaluate(() => ({
+          ...sessionStorage,
+        }));
+        assert.equal(
+          JSON.stringify([storage, sessionValues]).includes(syntheticMarker),
+          false,
+        );
+      };
+      const dialog = page.getByRole("dialog", { name: "Edit secret" });
+      const editor = dialog.getByRole("textbox", { name: "Secret test value" });
+      const lines = editor.locator(".cm-line");
+      const assertLines = async (value) => {
+        assert.deepEqual(
+          (await lines.allTextContents()).map((line) =>
+            line.replaceAll("\u200b", ""),
+          ),
+          value.split(/\r\n|\r|\n/),
+        );
+      };
+
+      await page.goto(base + "/#storage");
+      await page
+        .getByRole("button", { name: "Edit secret " + id, exact: true })
+        .first()
+        .click();
+      const dialogWidth = () => dialog.evaluate((el) => el.offsetWidth);
+      const initialWidth = await dialogWidth();
+      await dialog.getByRole("button", { name: "Load test value" }).click();
+      const loadError = dialog.getByText(
+        /Could not load the test value safely|line endings|carriage returns/i,
+      );
+      await editor.or(loadError).first().waitFor();
+      assert.equal(
+        await editor.count(),
+        1,
+        (await loadError.allTextContents()).join(" "),
+      );
+      await assertLines(loaded);
+      assert.equal(
+        await dialogWidth(),
+        initialWidth,
+        "Loading short lines keeps the editor width",
+      );
+
+      // Adjacent keystrokes should be treated as one undoable edit.
+      await editor.press("ControlOrMeta+Home");
+      await editor.press("End");
+      await page.keyboard.type("XY");
+      const editedLine = firstLine + "XY";
+      let expected = editedLine + tail;
+      await assertLines(expected);
+      assert.equal(
+        await dialogWidth(),
+        initialWidth,
+        "A short edit must keep the same editor width",
+      );
+      await editor.press("ControlOrMeta+z");
+      await assertLines(loaded);
+      assert.equal(
+        await dialogWidth(),
+        initialWidth,
+        "Undo restores the original width",
+      );
+      await editor.press("ControlOrMeta+Shift+z");
+      await assertLines(expected);
+
+      if (enter) {
+        await editor.press("Enter");
+        expected = editedLine + enter + "  " + tail;
+        await assertLines(expected);
+        await editor.press("ControlOrMeta+z");
+        await assertLines(editedLine + tail);
+        await editor.press("ControlOrMeta+Shift+z");
+        await assertLines(expected);
+      }
+
+      if (final === "undoTerminal") {
+        // A single undo must restore both adjacent, but different, line breaks.
+        await editor.press("ControlOrMeta+End");
+        await page.keyboard.press("Backspace");
+        await page.keyboard.press("Backspace");
+        await assertLines(expected.slice(0, -3));
+        await editor.press("ControlOrMeta+z");
+        await assertLines(expected);
+      }
+
+      if (final === "undoDelete" || final === "redoDelete") {
+        // Join the first two lines by removing their CRLF, then restore it.
+        await editor.press("ControlOrMeta+Home");
+        await editor.press("End");
+        await editor.press("Delete");
+        const joined = editedLine + tail.slice(2);
+        await assertLines(joined);
+        await editor.press("ControlOrMeta+z");
+        await assertLines(expected);
+        if (final === "redoDelete") {
+          await editor.press("ControlOrMeta+Shift+z");
+          expected = joined;
+          await assertLines(expected);
+        }
+      }
+
+      await dialog.getByRole("button", { name: "Review new version" }).click();
+      const create = dialog.getByRole("button", { name: "Create new version" });
+      await create.waitFor();
+      await assertStorageClean();
+      assert.equal((await page.content()).includes(syntheticMarker), false);
+      assert.equal((await call(base, secret)).version, seededVersion);
+      await create.click();
+      await dialog
+        .getByText(
+          "Readback complete. Current version: v" + savedVersion + ".",
+          { exact: true },
+        )
+        .waitFor();
+
+      const readback = await call(base, secret + "/reveal", {
+        data: { version: savedVersion },
+      });
+      assert.equal(readback.version, savedVersion);
+      assert.ok(
+        Buffer.from(readback.value).equals(Buffer.from(expected)),
+        "fixture readback must match the expected UTF-8 bytes",
+      );
+      assert.equal((await page.content()).includes(syntheticMarker), false);
+      await assertStorageClean();
+      const audit = await call(base, session);
+      assert.equal(
+        JSON.stringify(audit.audit).includes(syntheticMarker),
+        false,
+      );
+      assert.deepEqual(errors, []);
+    });
+  }
+});
