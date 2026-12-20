@@ -1,11 +1,25 @@
 {
-  "name": "iris-console",
-  "version": "0.1.0",
-  "description": "Agent workflows for developing and reviewing Iris Console.",
+  "name": "iris-queue",
+  "version": "0.1.1",
+  "description": "Coordinate agent work through a shared SQLite queue.",
+  "author": {
+    "name": "Rob Vella",
+    "email": "me@robvella.com"
+  },
   "skills": "./skills/",
   "interface": {
-    "displayName": "Iris Console",
-    "shortDescription": "Develop Iris Console, claim queue work, and review changes.",
-    "category": "Developer Tools"
+    "displayName": "Iris Queue",
+    "shortDescription": "SQLite task queue for agents",
+    "longDescription": "Use a shared SQLite queue to queue and claim work, record progress, submit results with evidence, and have another agent review the submission. Agents can use different tools as long as they share the same local queue database.",
+    "category": "Developer Tools",
+    "developerName": "Rob Vella",
+    "capabilities": [
+      "Add scoped tasks to the work queue",
+      "Claim queued work and read task history",
+      "Report progress and submit evidence",
+      "Independently approve or reject submissions"
+    ],
+    "composerIcon": "./assets/iris.svg",
+    "logo": "./assets/iris.svg"
   }
 }

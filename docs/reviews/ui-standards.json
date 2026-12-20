@@ -1,13 +1,15 @@
 {
   "scope": "ui-standards",
-  "task": "43c76953-5dd9-818f-b848-f479cd8b1421",
+  "task": "43c76953-5dd9-8115-b2f0-e5312ddc3d37",
   "decision": "approved",
   "contributors": [
+    "Rob Gray",
     "iris-coordinator",
+    "iris-merge-docs",
     "iris-milestone-docs"
   ],
-  "reviewer": "walkthrough-gate",
+  "reviewer": "merged-guide-gate",
   "fresh_context": true,
-  "digest": "256a0508457dc95cd513dc2b305e685cf28161d24116b2d75c8e5aa636dd8ff9",
-  "evidence": "Reviewed Notion criteria and queue history, walkthrough and GCP guidance against source and fixture assertions, and five local PNG links. stories:check, stories:exercise, ui:check and git diff --check passed. Generated guide exact match: 152 stories, 61 destinations, 280 operations. Scope digest matched before and after. Provider validation and owner UAT remain separate."
+  "digest": "8e4179343d61a1012313c6f7f0f70cbf175fcb8bdb4781cf1ccfff4b49d86006",
+  "evidence": "Reviewed staged merge against main and origin/main. Sandbox walkthrough and acceptance guide preserved, all skill links resolve, and queue digest covers all three real project skill directories. stories:check, ui:check, staged diff check and targeted discovery test passed. Submitted digest matched before and after checks."
 }

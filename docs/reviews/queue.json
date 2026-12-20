@@ -1,16 +1,18 @@
 {
   "scope": "queue",
-  "task": "43c76953-5dd9-81e9-a466-e69fa49b3912",
+  "task": "43c76953-5dd9-818e-b8e6-cd9576a6e1d0",
   "decision": "approved",
   "contributors": [
+    "Rob Gray",
     "iris-coordinator",
     "iris-fixture-validation",
     "iris-private-handoff",
+    "iris-queue-merge",
     "leases",
     "terra-queue"
   ],
-  "reviewer": "private-cli-gate",
+  "reviewer": "private-merge-review",
   "fresh_context": true,
-  "digest": "79ac8cef66071d250165a0681b3f70e143af2f3f2201b1742f43199620f432e8",
-  "evidence": "Reviewed Notion criteria, history, queue and plugin guidance. Queue tests 14 and review tests 2 pass; isolated fake lease PTY verified hidden input and non-terminal rejection. Digest unchanged."
+  "digest": "e99fd01ff14db94b71c6770a61110e091c981f1bb3fb0ca1331c02a0dae83e97",
+  "evidence": "Compared staged merge against both parents and verified three skills, shared DB, stable identity, history, hidden input and 30-minute fencing. Queue tests 14/14, review tests 2/2, disposable CLI PTY flow and refusals passed. Staged diff clean and digest matched before and after."
 }

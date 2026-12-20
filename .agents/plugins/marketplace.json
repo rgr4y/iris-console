@@ -1,11 +1,11 @@
 {
   "name": "iris-local",
   "interface": {
-    "displayName": "Iris Console"
+    "displayName": "Iris Queue"
   },
   "plugins": [
     {
-      "name": "iris-console",
+      "name": "iris-queue",
       "source": {
         "source": "local",
         "path": "./queue/plugin"

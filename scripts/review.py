@@ -15,7 +15,11 @@ SCOPES = {
     "ui-feedback": ("app",),
     "ui-standards": ("scripts", ".gitignore", "README.md",
                      "docs/development.md", "docs/gcp.md", "docs/nuxt-theme.json", "docs/acceptance.md"),
-    "queue": ("queue", ".agents/plugins/marketplace.json", "docs/agents.md"),
+    "queue": (
+        "queue", ".agents/plugins/marketplace.json", "docs/agents.md",
+        ".agents/skills/iris-feedback", ".agents/skills/iris-fixtures",
+        ".agents/skills/iris-nuxt-ui",
+    ),
     "browser-tests": ("tests",),
     "ops-workspace": ("operations/workspace",),
     "ops-delivery": ("operations/delivery",),

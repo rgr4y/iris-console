@@ -1,12 +1,14 @@
 {
   "scope": "browser-tests",
-  "task": "43c76953-5dd9-818f-a5c3-feb7e4e198e0",
+  "task": "43c76953-5dd9-819b-878d-d0853c4705d8",
   "decision": "approved",
   "contributors": [
+    "Rob Gray",
     "header-tests",
     "iris-browser-delivery",
     "iris-browser-milestone",
     "iris-drilldown-tests",
+    "iris-merge-tests",
     "iris-runtime-browser",
     "mobile-fit-tests",
     "oauth_tests",
@@ -19,8 +21,8 @@
     "version-tests",
     "workspace-tests"
   ],
-  "reviewer": "editor-size-final",
+  "reviewer": "merged-tests-check",
   "fresh_context": true,
-  "digest": "0a448d5525315b866fe940b98ad92a144694dac59c5255a0555df942c74dd3bf",
-  "evidence": "All 11 isolated Brave checks passed on the existing build. Exact short dialog width before load, after reveal, after first edit and after undo across all six newline cases including lone CR. Desktop long-line width grew, mobile and desktop remained within 90vw, and UTF-8 readback matched. Prettier and git diff --check passed. Scope digest unchanged."
+  "digest": "02b80f10bfe093ddd206772d37b40f867309ff477ed07a492572ed08b9c45324",
+  "evidence": "Confirmed three reusable skills, three project skills and checkout symlink targets; reviewed hidden lease examples against CLI. Both Node review tests, both browser file syntax checks and staged whitespace check passed. Approved browser files match HEAD byte for byte and retain the additional milestone and secret regressions against origin/main. Digest matched before and after."
 }
