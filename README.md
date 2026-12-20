@@ -22,7 +22,7 @@ QA and the operations sandbox have separate in-memory state. Entering QA grants 
 2. On **Settings**, hover a [permission key](docs/permission-hover.png). Tab to its information button or tap it on a phone. Switch to the Viewer and check which keys remain. In **Access**, compare a permission set with an individual override.
 3. As Admin, open **Inventory → Edit secret → Load test value** for `notarydash-prod-dotenv`. Change the [synthetic text](docs/secret-editor.png) and choose **Review new version**. The [confirmation](docs/secret-confirmation.png) lists Web and Queue on v26, the migration job on `latest` and Scheduler on v25. **Create new version** adds v27 to a fresh fixture. Numeric pins stay in place. **Cancel** leaves the current version unchanged.
 
-[Operations sandbox](docs/sandbox-1400.png) · [Mobile](docs/sandbox-390.png) · [Release review](docs/release-review-390.png) · [Acceptance checks by story](docs/acceptance.md)
+[Operations sandbox](docs/sandbox-1400.png) · [Mobile](docs/sandbox-390.png) · [Release review](docs/release-review-390.png) · [Sandbox walkthrough](docs/development.md#optional-sandbox-walkthrough) · [Acceptance checks by story](docs/acceptance.md)
 
 Open [the four redeploy designs](docs/quick-actions/index.html) from a local checkout to compare the dropdown, favorites, command palette and deploy bar. These are mockups. The gallery cannot start a deployment.
 

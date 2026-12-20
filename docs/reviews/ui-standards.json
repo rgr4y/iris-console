@@ -1,12 +1,13 @@
 {
   "scope": "ui-standards",
-  "task": "43a76953-5dd9-81b2-b5d4-fbc0695d9238",
+  "task": "43c76953-5dd9-818f-b848-f479cd8b1421",
   "decision": "approved",
   "contributors": [
-    "iris-coordinator"
+    "iris-coordinator",
+    "iris-milestone-docs"
   ],
-  "reviewer": "guide-signoff",
+  "reviewer": "walkthrough-gate",
   "fresh_context": true,
-  "digest": "e1be96c8437e7aa3e199456791af4734bdeeb55262cf15661ebdb6d6ecae54bc",
-  "evidence": "Reviewed README, GCP handoff, generated acceptance guide and review workflow against current UI, OAuth, workspace and sandbox code. Confirmed QA/Google separation, permissionHelp and fixture-only secret routes, button labels, local links and gallery assets. stories:check and stories:exercise passed for 152 stories, 57 destinations, 267 operations and 943 isolated outcomes; artifact digest matched before and after."
+  "digest": "256a0508457dc95cd513dc2b305e685cf28161d24116b2d75c8e5aa636dd8ff9",
+  "evidence": "Reviewed Notion criteria and queue history, walkthrough and GCP guidance against source and fixture assertions, and five local PNG links. stories:check, stories:exercise, ui:check and git diff --check passed. Generated guide exact match: 152 stories, 61 destinations, 280 operations. Scope digest matched before and after. Provider validation and owner UAT remain separate."
 }

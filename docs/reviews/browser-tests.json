@@ -1,21 +1,26 @@
 {
   "scope": "browser-tests",
-  "task": "43a76953-5dd9-81fd-9a70-c7d091cd5658",
+  "task": "43c76953-5dd9-818f-a5c3-feb7e4e198e0",
   "decision": "approved",
   "contributors": [
     "header-tests",
+    "iris-browser-delivery",
+    "iris-browser-milestone",
     "iris-drilldown-tests",
+    "iris-runtime-browser",
     "mobile-fit-tests",
     "oauth_tests",
     "palette-tests",
     "permission-tests",
     "retirement-tests",
+    "secret-regression",
+    "secret-size-tests",
     "shell-qa-tests",
     "version-tests",
     "workspace-tests"
   ],
-  "reviewer": "header-path-signoff",
+  "reviewer": "editor-size-final",
   "fresh_context": true,
-  "digest": "58ee82ec71ad8a4a19fae70fe6a72ea15cb5a33c952ed2e5bbdbf27c4db778fa",
-  "evidence": "Independent node --test tests/tunnel.test.js passed, with full mock session workflows at 1400, 390 and 320px. Verified rendered label bounds including Account, unobscured controls, keyboard menu and restored focus, restricted role and nested sandbox return, exact signed session restored by Exit QA, and revoked session after Sign out. Scope digest matched before and after."
+  "digest": "0a448d5525315b866fe940b98ad92a144694dac59c5255a0555df942c74dd3bf",
+  "evidence": "All 11 isolated Brave checks passed on the existing build. Exact short dialog width before load, after reveal, after first edit and after undo across all six newline cases including lone CR. Desktop long-line width grew, mobile and desktop remained within 90vw, and UTF-8 readback matched. Prettier and git diff --check passed. Scope digest unchanged."
 }
