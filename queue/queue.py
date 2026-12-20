@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Atomic single-host work queue for agents."""
 import argparse
+import getpass
 import json
 import re
 import secrets
 import sqlite3
 import sys
 import time
+import warnings
 from pathlib import Path
 
 DEFAULT_DB = str(Path(__file__).resolve().parent / "queue.sqlite3")
@@ -156,7 +158,7 @@ def main():
     for action in ('report', 'finish'):
         sub = commands.add_parser(action)
         sub.add_argument('id')
-        sub.add_argument('token')
+        sub.add_argument('token', nargs='?', help='legacy positional token; omit for a private prompt')
         sub.add_argument('message')
     commands.choices['finish'].add_argument('--digest', required=True)
     rt = commands.add_parser('review-claim')
@@ -165,12 +167,19 @@ def main():
     for action in ('approve', 'reject', 'review-report'):
         sub = commands.add_parser(action)
         sub.add_argument('id')
-        sub.add_argument('token')
+        sub.add_argument('token', nargs='?', help='legacy positional token; omit for a private prompt')
         sub.add_argument('digest')
         sub.add_argument('message')
     commands.add_parser('history').add_argument('id')
     commands.add_parser('export')
     args = parser.parse_args()
+    if hasattr(args, 'token') and args.token is None:
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter('error', getpass.GetPassWarning)
+                args.token = getpass.getpass('Private lease: ')
+        except (EOFError, getpass.GetPassWarning):
+            parser.error('lease input requires a terminal with hidden input')
     db = connect(args.db)
     if args.command == 'import':
         with open(args.file, encoding='utf-8') as file:

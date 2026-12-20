@@ -1,14 +1,16 @@
 {
   "scope": "queue",
-  "task": "43a76953-5dd9-8102-800c-eda8932796f2",
+  "task": "43c76953-5dd9-81e9-a466-e69fa49b3912",
   "decision": "approved",
   "contributors": [
     "iris-coordinator",
+    "iris-fixture-validation",
+    "iris-private-handoff",
     "leases",
     "terra-queue"
   ],
-  "reviewer": "history-review",
+  "reviewer": "private-cli-gate",
   "fresh_context": true,
-  "digest": "5e17b41655b464c499c2d5df501a1fc7dd0312a27b56c91af37457bb7e27e0e8",
-  "evidence": "Reviewed queue transactions, history, fencing, contributor exclusion and Notion reconciliation; 14 isolated queue tests pass."
+  "digest": "79ac8cef66071d250165a0681b3f70e143af2f3f2201b1742f43199620f432e8",
+  "evidence": "Reviewed Notion criteria, history, queue and plugin guidance. Queue tests 14 and review tests 2 pass; isolated fake lease PTY verified hidden input and non-terminal rejection. Digest unchanged."
 }
