@@ -1,6 +1,8 @@
-# Iris for NotaryDash
+# Iris Console
 
-Iris uses Nuxt 4 and Nuxt UI for the NotaryDash stack. Infrastructure operations are simulated. The normal application requires Google sign-in. Only explicit test modes expose the fixture identity picker.
+Iris Console is an application operations layer on top of Google Cloud (GCP), built for the NotaryDash stack with Nuxt 4 and Nuxt UI. It brings compute, jobs, data services, and deployments into an environment-scoped workspace where teams can review changes and manage day-to-day access.
+
+Infrastructure operations run in a sandbox by default. Google sign-in verifies identity, and a separately configured backend service account handles [optional live job execution](docs/live-jobs.md). The fixture identity picker is available in explicit test modes.
 
 ## Start with the stack
 
@@ -58,12 +60,12 @@ Install the matching Chromium shell once with `pnpm exec playwright install --on
 ## Try the disposable fixtures
 
 1. [Overview](http://127.0.0.1:4799/#overview) shows network, compute, data, and service blocks. Inspect the database for provider JSON. The external storage block shows unknown capacity because bucket inventory is unavailable.
-2. Open [Access](http://127.0.0.1:4799/#access) as Rob. Select Alex, add Capacity and save. Switch to Alex, open Services, and review a scaling change. Return to Rob to see the audit event.
+2. Open [Access](http://127.0.0.1:4799/#access) as Rob. Select Alex, add Capacity and save. Switch to Alex, open Compute, and review a scaling change. Return to Rob to see the audit event.
 3. In Releases, compare two revisions and review a simulated rollback. Cancel from the dialog or confirm to update the fixture.
 4. In Settings, turn on interface sounds to preview a cue. The preference is local to this browser. Motion follows the system by default. Choose Standard or Reduced in Settings to override it.
 
 ## Start here for development
 
-Agent skills live in [`.agents/skills`](.agents/skills). Start any interface change with [`$iris-nuxt-ui`](.agents/skills/iris-nuxt-ui/SKILL.md) and `pnpm ui:find <interaction>`. Reuse the existing Iris composition and Nuxt UI primitive. Builds enforce the local UI check.
+Agent skills ship with the [Iris Console Codex plugin](queue/README.md#codex-plugin). Start any interface change with [`$iris-nuxt-ui`](queue/plugin/skills/iris-nuxt-ui/SKILL.md) and `pnpm ui:find <interaction>`. Reuse the existing Iris composition and Nuxt UI primitive. Builds enforce the local UI check.
 
 See the [folder and scope map](docs/development.md), [Notion handoff](docs/agents.md), [work queue](queue/README.md), [API boundary](docs/gcp.md) and [review records](docs/reviews).

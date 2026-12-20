@@ -1,0 +1,11 @@
+{
+  "name": "iris-console",
+  "version": "0.1.0",
+  "description": "Agent workflows for developing and reviewing Iris Console.",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Iris Console",
+    "shortDescription": "Develop Iris Console, claim queue work, and review changes.",
+    "category": "Developer Tools"
+  }
+}

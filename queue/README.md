@@ -35,3 +35,21 @@ Finish reserves the scope for independent review and requires a 64-character hex
 Agent names must be nonempty and have no leading or trailing whitespace; use a stable unique name. New worker and reviewer tokens begin with `w_` and `r_`. Existing tokens remain valid until their lease expires. For an older token beginning with `-`, place options before `--` and all positional arguments after it, for example `finish --digest DIGEST -- ID TOKEN MESSAGE` or `approve -- ID TOKEN DIGEST MESSAGE`. A newly assigned reviewer starts with an empty review report.
 
 Read `history TASK_ID` before starting or reassigning work. It returns the previous workers’ and reviewers’ messages with their original identity, time and submission digest, even across rejection or lease expiry. Current assignment fields reset when a replacement takes over. Historical notes from older schema versions may have an unknown time or digest. The history excludes lease tokens.
+
+## Codex plugin
+
+The [plugin manifest](plugin/.codex-plugin/plugin.json) bundles all five Iris
+skills under [`plugin/skills/`](plugin/skills). The repository marketplace
+lists **Iris Console** as `iris-console@iris-local`. In Codex, open this
+checkout as a trusted project, find **Iris Console** in the Plugins Directory,
+and install it when needed. If the marketplace is absent from the CLI, register
+and install it from the Iris repository root.
+
+```sh
+codex plugin marketplace add .
+codex plugin add iris-console@iris-local
+```
+
+The skills operate on the active Iris checkout. Its queue scripts and SQLite
+state live outside the plugin package. The checkout's `.agents/skills`
+symlink also makes the same skill files available as project skills.

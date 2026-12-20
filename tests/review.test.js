@@ -9,6 +9,7 @@ import {
   writeFileSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   renameSync,
   symlinkSync,
 } from "node:fs";
@@ -104,7 +105,16 @@ test("independent approval is required and the same bytes must survive integrati
   symlinkSync(source, extra);
   assert.match(verify(false), /Symlink/);
 });
-test("all five project skills are discoverable with a concrete routing description", () => {
+test("the Codex plugin and checkout expose the same five Iris skills", () => {
+  const catalog = JSON.parse(readFileSync(".agents/plugins/marketplace.json", "utf8"));
+  const entry = catalog.plugins.find(({ name }) => name === "iris-console");
+  assert.equal(entry.source.source, "local");
+  const manifest = JSON.parse(
+    readFileSync(join(entry.source.path, ".codex-plugin/plugin.json"), "utf8"),
+  );
+  assert.equal(manifest.name, entry.name);
+  const skills = join(entry.source.path, manifest.skills);
+  assert.equal(realpathSync(".agents/skills"), realpathSync(skills));
   const names = [
     "iris-claim",
     "iris-feedback",
@@ -112,9 +122,9 @@ test("all five project skills are discoverable with a concrete routing descripti
     "iris-nuxt-ui",
     "iris-review",
   ];
+  assert.deepEqual(readdirSync(skills).sort(), names);
   for (const name of names) {
-    assert(readdirSync(".agents/skills").includes(name));
-    const dir = join(".agents/skills", name);
+    const dir = join(skills, name);
     const skill = readFileSync(join(dir, "SKILL.md"), "utf8");
     assert(skill.startsWith("---\nname: " + name + "\ndescription: "));
     assert.match(skill, /description: .{50,}\n---\n/);

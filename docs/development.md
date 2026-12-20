@@ -8,8 +8,8 @@ One checkout owns the browser, loopback server, contract types, and tooling. Run
 | --- | --- | --- |
 | `nuxt-runtime` | `server/`, `shared/`, root package, lock, Nuxt and TypeScript configuration | Loopback listener, Nitro routes, policy, provider shapes, and shared contracts |
 | `ui-feedback` | `app/` | The entire Nuxt client, including views, theme, API normalization, motion, and sounds |
-| `ui-standards` | `scripts/`, `.agents/skills/`, README, ignore rules, this guide, acceptance guide, GCP handoff | Component lookup and enforcement, local acceptance tooling, agent instructions |
-| `queue` | `queue/`, `docs/agents.md` | SQLite claims, evidence, Notion reconciliation, and operating procedure |
+| `ui-standards` | `scripts/`, README, ignore rules, this guide, acceptance guide, GCP handoff | Component lookup and enforcement, local acceptance tooling, agent instructions |
+| `queue` | `queue/`, `.agents/plugins/marketplace.json`, `docs/agents.md` | SQLite claims, Notion reconciliation, review procedure, and the Codex plugin |
 | `logo-design` | `docs/logos/` | Original Iris identity explorations |
 | `browser-tests` | `tests/` | Node and browser tests and isolated server harness |
 
@@ -19,11 +19,11 @@ One checkout owns the browser, loopback server, contract types, and tooling. Run
 
 | Skill | Use |
 | --- | --- |
-| [`$iris-nuxt-ui`](../.agents/skills/iris-nuxt-ui/SKILL.md) | Every interface change. Find the existing component before editing. |
-| [`$iris-claim`](../.agents/skills/iris-claim/SKILL.md) | Claim an eligible story, report progress, or resume a stale task. |
-| [`$iris-review`](../.agents/skills/iris-review/SKILL.md) | Fresh-context acceptance, rejection and verification. |
-| [`$iris-fixtures`](../.agents/skills/iris-fixtures/SKILL.md) | Model a resource, extend the API, or test permission ceilings. |
-| [`$iris-feedback`](../.agents/skills/iris-feedback/SKILL.md) | Motion, sound, accessibility preferences, and failure behavior. |
+| [`$iris-nuxt-ui`](../queue/plugin/skills/iris-nuxt-ui/SKILL.md) | Every interface change. Find the existing component before editing. |
+| [`$iris-claim`](../queue/plugin/skills/iris-claim/SKILL.md) | Claim an eligible story, report progress, or resume a stale task. |
+| [`$iris-review`](../queue/plugin/skills/iris-review/SKILL.md) | Fresh-context acceptance, rejection and verification. |
+| [`$iris-fixtures`](../queue/plugin/skills/iris-fixtures/SKILL.md) | Model a resource, extend the API, or test permission ceilings. |
+| [`$iris-feedback`](../queue/plugin/skills/iris-feedback/SKILL.md) | Motion, sound, accessibility preferences, and failure behavior. |
 
 Skill names and descriptions live in the repository's [Codex skill discovery path](https://developers.openai.com/codex/skills/). In an existing session, open the linked instructions directly if the skill list has not refreshed.
 
