@@ -105,26 +105,31 @@ test("independent approval is required and the same bytes must survive integrati
   symlinkSync(source, extra);
   assert.match(verify(false), /Symlink/);
 });
-test("the Codex plugin and checkout expose the same five Iris skills", () => {
+test("the Codex plugin exposes queue skills and the checkout retains its project skills", () => {
   const catalog = JSON.parse(readFileSync(".agents/plugins/marketplace.json", "utf8"));
-  const entry = catalog.plugins.find(({ name }) => name === "iris-console");
+  const entry = catalog.plugins.find(({ name }) => name === "iris-queue");
   assert.equal(entry.source.source, "local");
   const manifest = JSON.parse(
     readFileSync(join(entry.source.path, ".codex-plugin/plugin.json"), "utf8"),
   );
   assert.equal(manifest.name, entry.name);
   const skills = join(entry.source.path, manifest.skills);
-  assert.equal(realpathSync(".agents/skills"), realpathSync(skills));
-  const names = [
+  const queueNames = ["iris-claim", "iris-enqueue", "iris-review"];
+  const projectNames = [
     "iris-claim",
+    "iris-enqueue",
     "iris-feedback",
     "iris-fixtures",
     "iris-nuxt-ui",
     "iris-review",
   ];
-  assert.deepEqual(readdirSync(skills).sort(), names);
-  for (const name of names) {
-    const dir = join(skills, name);
+  assert.deepEqual(readdirSync(skills).sort(), queueNames);
+  assert.deepEqual(readdirSync(".agents/skills").sort(), projectNames);
+  for (const name of queueNames) {
+    assert.equal(realpathSync(join(".agents/skills", name)), realpathSync(join(skills, name)));
+  }
+  for (const name of projectNames) {
+    const dir = join(".agents/skills", name);
     const skill = readFileSync(join(dir, "SKILL.md"), "utf8");
     assert(skill.startsWith("---\nname: " + name + "\ndescription: "));
     assert.match(skill, /description: .{50,}\n---\n/);

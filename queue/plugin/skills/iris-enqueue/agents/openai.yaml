@@ -1,0 +1,4 @@
+interface:
+  display_name: "Queue work"
+  short_description: "Add scoped tasks to the shared SQLite queue"
+  default_prompt: "Use $iris-enqueue to add these work items to the shared SQLite queue."

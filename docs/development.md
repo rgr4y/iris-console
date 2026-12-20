@@ -19,11 +19,11 @@ One checkout owns the browser, loopback server, contract types, and tooling. Run
 
 | Skill | Use |
 | --- | --- |
-| [`$iris-nuxt-ui`](../queue/plugin/skills/iris-nuxt-ui/SKILL.md) | Every interface change. Find the existing component before editing. |
+| [`$iris-nuxt-ui`](../.agents/skills/iris-nuxt-ui/SKILL.md) | Every interface change. Find the existing component before editing. |
 | [`$iris-claim`](../queue/plugin/skills/iris-claim/SKILL.md) | Claim an eligible story, report progress, or resume a stale task. |
 | [`$iris-review`](../queue/plugin/skills/iris-review/SKILL.md) | Fresh-context acceptance, rejection and verification. |
-| [`$iris-fixtures`](../queue/plugin/skills/iris-fixtures/SKILL.md) | Model a resource, extend the API, or test permission ceilings. |
-| [`$iris-feedback`](../queue/plugin/skills/iris-feedback/SKILL.md) | Motion, sound, accessibility preferences, and failure behavior. |
+| [`$iris-fixtures`](../.agents/skills/iris-fixtures/SKILL.md) | Model a resource, extend the API, or test permission ceilings. |
+| [`$iris-feedback`](../.agents/skills/iris-feedback/SKILL.md) | Motion, sound, accessibility preferences, and failure behavior. |
 
 Skill names and descriptions live in the repository's [Codex skill discovery path](https://developers.openai.com/codex/skills/). In an existing session, open the linked instructions directly if the skill list has not refreshed.
 

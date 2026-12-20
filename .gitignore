@@ -22,3 +22,7 @@ docs/.preview/
 
 .secrets/
 client_secret_*.json
+
+!/.agents/
+/.agents/*
+!/.agents/skills/

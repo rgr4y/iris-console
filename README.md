@@ -66,6 +66,6 @@ Install the matching Chromium shell once with `pnpm exec playwright install --on
 
 ## Start here for development
 
-Agent skills ship with the [Iris Console Codex plugin](queue/README.md#codex-plugin). Start any interface change with [`$iris-nuxt-ui`](queue/plugin/skills/iris-nuxt-ui/SKILL.md) and `pnpm ui:find <interaction>`. Reuse the existing Iris composition and Nuxt UI primitive. Builds enforce the local UI check.
+Iris Console development skills are available in this checkout. Queue coordination skills ship with the [Iris Queue Codex plugin](queue/README.md#codex-plugin). Start any interface change with [`$iris-nuxt-ui`](.agents/skills/iris-nuxt-ui/SKILL.md) and `pnpm ui:find <interaction>`. Reuse the existing Iris composition and Nuxt UI primitive. Builds enforce the local UI check.
 
 See the [folder and scope map](docs/development.md), [Notion handoff](docs/agents.md), [work queue](queue/README.md), [API boundary](docs/gcp.md) and [review records](docs/reviews).

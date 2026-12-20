@@ -38,18 +38,17 @@ Read `history TASK_ID` before starting or reassigning work. It returns the previ
 
 ## Codex plugin
 
-The [plugin manifest](plugin/.codex-plugin/plugin.json) bundles all five Iris
-skills under [`plugin/skills/`](plugin/skills). The repository marketplace
-lists **Iris Console** as `iris-console@iris-local`. In Codex, open this
-checkout as a trusted project, find **Iris Console** in the Plugins Directory,
-and install it when needed. If the marketplace is absent from the CLI, register
-and install it from the Iris repository root.
+The [Iris Queue plugin](plugin/.codex-plugin/plugin.json) provides three skills for
+enqueueing, claiming, and reviewing work in a shared SQLite queue. Register the marketplace
+from the repository root and install the plugin.
 
 ```sh
 codex plugin marketplace add .
-codex plugin add iris-console@iris-local
+codex plugin add iris-queue@iris-local
 ```
 
-The skills operate on the active Iris checkout. Its queue scripts and SQLite
-state live outside the plugin package. The checkout's `.agents/skills`
-symlink also makes the same skill files available as project skills.
+The skills use the queue CLI and database supplied by the workspace. Use
+`queue/queue.py` in this repository or configure the corresponding script and
+database paths for another workspace. All participating agents must use the
+same local database file. The checkout also exposes the queue skills and its
+application development skills under `.agents/skills`.
