@@ -73,7 +73,7 @@ const visibleSections = computed(() => {
 const action = ref<Action | null>(null);
 const values = ref<Values>({});
 const draft = ref<Draft | null>(null);
-const outcome = ref<Outcome | null>(null);
+const outcome = ref<(Outcome & { actionId?: string }) | null>(null);
 const copyStatus = ref("");
 const outcomeCopies = computed(
   () =>
@@ -409,12 +409,13 @@ async function apply() {
   error.value = "";
   const current = generation;
   try {
+    const actionId = action.value?.id;
     const result = await request<Outcome>("/api/lab/apply", {
       method: "POST",
       body: { role: role.value, scope: scope.value, id: draft.value.id },
     });
     if (current !== generation) return;
-    outcome.value = result;
+    outcome.value = { ...result, actionId };
     draft.value = null;
     action.value = null;
     const updated = await request<Snapshot>(
@@ -934,28 +935,34 @@ watch(
         ><div v-if="outcome" class="space-y-3 min-w-0 break-words">
           <UBadge :color="outcome.status === 'partial' ? 'warning' : 'primary'">{{ outcome.status === "partial" ? "Partially completed" : outcome.status }}</UBadge>
           <h3 class="font-semibold">{{ outcome.title }}</h3>
-          <p>{{ outcome.detail }}</p>
-          <p v-for="(value, key) in outcome.facts" :key="key">
-            {{ key }}: {{ value }}
-          </p>
-          <div v-for="section in outcome.sections" :key="section.title">
-            <h4 class="font-semibold">{{ section.title }}</h4>
-            <p v-if="section.description" class="text-muted">
-              {{ section.description }}
+          <ResourceMetrics
+            v-if="outcome.actionId === 'inspect-resource-metrics'"
+            :outcome="outcome"
+          />
+          <template v-else>
+            <p>{{ outcome.detail }}</p>
+            <p v-for="(value, key) in outcome.facts" :key="key">
+              {{ key }}: {{ value }}
             </p>
-            <p v-if="!section.rows.length">
-              {{ section.empty || "No results" }}
-            </p>
-            <div
-              v-for="row in section.rows"
-              :key="row.id"
-              class="py-2 border-b border-default"
-            >
-              <p v-for="(value, key) in row.cells" :key="key">
-                {{ key }}: {{ value }}
+            <div v-for="section in outcome.sections" :key="section.title">
+              <h4 class="font-semibold">{{ section.title }}</h4>
+              <p v-if="section.description" class="text-muted">
+                {{ section.description }}
               </p>
+              <p v-if="!section.rows.length">
+                {{ section.empty || "No results" }}
+              </p>
+              <div
+                v-for="row in section.rows"
+                :key="row.id"
+                class="py-2 border-b border-default"
+              >
+                <p v-for="(value, key) in row.cells" :key="key">
+                  {{ key }}: {{ value }}
+                </p>
+              </div>
             </div>
-          </div>
+          </template>
           <div v-if="outcomeCopies.length" class="flex flex-wrap gap-2">
             <UButton
               v-for="item in outcomeCopies"

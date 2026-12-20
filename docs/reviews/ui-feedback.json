@@ -1,12 +1,15 @@
 {
   "scope": "ui-feedback",
-  "task": "43a76953-5dd9-81d3-bb1f-eae23d240db7",
+  "task": "43c76953-5dd9-81ea-b464-c0f8751aeafc",
   "decision": "approved",
   "contributors": [
+    "editor-newlines",
     "editor-theme",
     "header-cleanup",
     "iris-coordinator",
     "iris-drilldown",
+    "iris-metrics",
+    "iris-width-repair",
     "metrics",
     "mobile-fit",
     "operations",
@@ -22,8 +25,8 @@
     "views_fixes",
     "workspace-ui"
   ],
-  "reviewer": "editor-card-signoff",
+  "reviewer": "width-and-history-gate",
   "fresh_context": true,
-  "digest": "77034d7cec89c85986f826a21e4f944305626c8ead24ff4957a794c1bfc60dc3",
-  "evidence": "Independently inspected Nuxt UI UModal/UCard, responsive classes and dark/light viewport captures. The node focused suite passed all four tests including 390px and 1440px protected CodeMirror flows. Digest matched before and after."
+  "digest": "c07abfe0bff3abd78ed0cdceceacb03af87158c0bc78f5b7432dcb8dd50f9d78",
+  "evidence": "Reviewed normalized reveal and update measurements plus serialization and history boundaries. All 11 disposable Brave fixture tests passed, including exact readback, history, and storage checks. pnpm ui:check and git diff --check passed. Scope digest matched before and after."
 }

@@ -433,3 +433,44 @@ test("custom cron validates ranges and computes calendar-aware UTC runs", () => 
     "0 10 * * 1,3",
   );
 });
+
+test("resource samples stay scoped and distinguish idle, unavailable and undeployed workloads", () => {
+  const ctx = sample("viewer", "nd-dev");
+  const inspect = (options = {}) =>
+    run(ctx, "inspect-resource-metrics", options);
+  const worker =
+    "projects/notarydash/locations/us-west1/workerPools/invoice-worker";
+  const service = inspect({ period: "15 minutes" });
+  const queue = inspect({ resource: worker, period: "24 hours" });
+  assert.equal(service.facts.Workload, ctx.scope.resource);
+  assert.equal(queue.facts.Workload, worker);
+  assert.equal(queue.facts.Project, ctx.scope.project);
+  assert.equal(queue.facts.Window, "24 hours");
+  assert.equal(rows(service, "Samples").at(-1).cells.Memory, "53%");
+  assert.deepEqual(rows(queue, "Samples").at(-1).cells, {
+    Sample: "3",
+    CPU: "91%",
+    Memory: "71%",
+  });
+  assert.throws(
+    () => inspect({ resource: worker.replace("notarydash", "acme-labs") }),
+    { code: 400 },
+  );
+  for (const sourceState of ["No data", "Delayed", "Denied", "Failed"]) {
+    const empty = inspect({ sourceState });
+    assert.deepEqual(rows(empty, "Samples"), []);
+    assert.equal(empty.facts.Source, sourceState);
+  }
+  assert.equal(
+    rows(inspect({ sourceState: "Zero requests" }), "Samples")[0].cells.CPU,
+    "0%",
+  );
+  ctx.scope.deployed = "";
+  for (const sourceState of ["Ready", "Zero requests"]) {
+    const initial = inspect({ sourceState });
+    assert.deepEqual(rows(initial, "Samples"), []);
+    assert.equal(initial.facts.Source, "Not deployed");
+    assert.match(initial.sections[0].empty, /not deployed/i);
+  }
+  assert.match(inspect({ sourceState: "Denied" }).sections[0].empty, /denied/i);
+});

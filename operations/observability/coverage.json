@@ -11,8 +11,8 @@
   },
   "AUD-035": {
     "view": "resource-metrics",
-    "check": "Select the service or worker and inspect samples under different source and time responses.",
-    "remaining": "Expanded chart interaction and real time-series links."
+    "check": "Choose a worker and time window. Expand the utilization chart, compare its table, then press Escape. Check idle, undeployed, denied and unavailable responses.",
+    "remaining": "Verify real time series, freshness and provider links with authorized access."
   },
   "AUD-036": {
     "view": "logs",

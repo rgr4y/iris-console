@@ -1,13 +1,14 @@
 {
   "scope": "ops-observability",
-  "task": "43a76953-5dd9-8115-bb0b-ee796c461894",
+  "task": "43c76953-5dd9-81ff-a711-c9f6566d24e0",
   "decision": "approved",
   "contributors": [
     "domain-repair",
+    "iris-fixture-validation",
     "workspace-tests"
   ],
-  "reviewer": "fresh-observe-data",
+  "reviewer": "isolated-fixture-gate",
   "fresh_context": true,
-  "digest": "1d8b7e128947ff0c9a0c3845b06977dac0a7470315d9b4a0892f4bbfeb2c7861",
-  "evidence": "Independent mock review: matching pre/post scope digest, 21 combined Node tests and scoped Prettier passed; provider behavior remains unverified."
+  "digest": "cb1d2b821427842f5a1962318385850d21bc5004edb03cae9dcf59c1cb05fb57",
+  "evidence": "Independent scope review and 14 passing local fixture checks. Resource and window inputs, cross-project rejection, ready, idle, delayed, unavailable, denied and undeployed cases confirmed. AUD-035 coverage describes expanded-chart acceptance."
 }

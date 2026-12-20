@@ -228,8 +228,13 @@ export function healthViews(ctx) {
           period(),
           source(),
         ],
-        (values) =>
-          inspect(
+        (values) => {
+          const sourceState =
+            !ctx.scope.deployed &&
+            ["Ready", "Zero requests"].includes(values.sourceState)
+              ? "Not deployed"
+              : values.sourceState;
+          return inspect(
             "Utilization series",
             "The resource and window shown here remain fixed for this investigation.",
             {
@@ -239,12 +244,12 @@ export function healthViews(ctx) {
                 "Metrics source": "Cloud Monitoring fixture",
                 "Capturing project": ctx.scope.project,
                 Window: values.period,
-                Source: values.sourceState,
+                Source: sourceState,
               },
               sections: [
                 section(
                   "Samples",
-                  values.sourceState === "Zero requests" && ctx.scope.deployed
+                  sourceState === "Zero requests"
                     ? [
                         row("idle", {
                           Sample: "Window",
@@ -252,7 +257,7 @@ export function healthViews(ctx) {
                           Memory: "Fixture idle baseline",
                         }),
                       ]
-                    : values.sourceState === "Ready" && ctx.scope.deployed
+                    : sourceState === "Ready"
                       ? [10, 20, 30].map((sample, i) =>
                           row(i, {
                             Sample: String(i + 1),
@@ -272,12 +277,17 @@ export function healthViews(ctx) {
                       : [],
                   {
                     empty:
-                      "Source state: " + values.sourceState.toLowerCase() + ".",
+                      sourceState === "Not deployed"
+                        ? "This workload is not deployed. No utilization samples are available."
+                        : "The telemetry source reported " +
+                          sourceState.toLowerCase() +
+                          ".",
                   },
                 ),
               ],
             },
-          ),
+          );
+        },
         read,
       ),
     ],
