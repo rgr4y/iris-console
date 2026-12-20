@@ -1,4 +1,20 @@
+import {
+  buildSourceError,
+  manifestsFor,
+  sourceDirectory,
+} from "../workspace/manifests.js";
+import { artifactPackage, packageIssue } from "./packages.js";
+import { previews } from "./previews.js";
 import { redeployGroup } from "./redeploy-group.js";
+import {
+  cacheOutcome,
+  captureReleasePaths,
+  currentDirectory,
+  inspectReleasePaths,
+  legacyPaths,
+  previousDirectory,
+  refreshedCache,
+} from "./release-paths.js";
 import { applySecretReferences, captureSecretReferences, hasActiveSecretReferences } from "../governance/security.js";
 import { createHash } from "node:crypto";
 import {
@@ -21,6 +37,42 @@ import { runtimeState } from "../runtime/index.js";
 import { captureWeb, deployedWeb } from "../runtime/web.js";
 import { schedulerOwner } from "../runtime/schedules.js";
 
+const cutoverRegions = ["us-east1", "us-central1"];
+const cutoverTransitions = {
+  provision: ["Ready for review", "Provisioned"],
+  migrate: ["Provisioned", "Data migrated"],
+  smoke: ["Data migrated", "Smoke tests passed"],
+  route: ["Smoke tests passed", "Traffic moved"],
+  cleanup: ["Traffic moved", "Cleanup scheduled"],
+};
+
+function cutoverIdentities(scope, target) {
+  const match =
+    /^projects\/([a-z0-9-]+)\/locations\/([a-z0-9-]+)\/services\/([a-z0-9-]+)$/.exec(
+      scope.resource,
+    );
+  ensure(
+    match &&
+      match[0] === scope.resource &&
+      match[1] === scope.project &&
+      match[2] === scope.region,
+    "The source service identity does not match this environment.",
+    409,
+  );
+  const [source, project, region, service] = match;
+  ensure(target !== region, "Choose a destination outside the source region.");
+  ensure(cutoverRegions.includes(target), "Choose an available region.");
+  const destination = `projects/${project}/locations/${target}/services/${service}`;
+  return { source, destination };
+}
+
+function reviewCutover({ source, destination }) {
+  return {
+    target: destination,
+    changes: { "Source service": source, "Destination service": destination },
+  };
+}
+
 export function views(ctx) {
   const { state, scope } = ctx;
   const runtime = runtimeState(ctx);
@@ -38,8 +90,9 @@ export function views(ctx) {
               post: "Succeeded",
               reason: "",
               image: "sha256:verified42",
+              artifactPackage: "none",
               secret: "version 3",
-              path: "/workspace",
+              ...captureReleasePaths(currentDirectory, legacyPaths, previousDirectory),
             },
             {
               revision: scope.revision + "-previous",
@@ -50,8 +103,9 @@ export function views(ctx) {
               post: "Succeeded",
               reason: "",
               image: "sha256:verified41",
+              artifactPackage: "none",
               secret: "version 2",
-              path: "/var/www/html",
+              ...captureReleasePaths(previousDirectory, legacyPaths),
             },
             {
               revision: scope.revision + "-failed",
@@ -63,7 +117,6 @@ export function views(ctx) {
               reason: "Build command failed",
               image: "",
               secret: "version 2",
-              path: "/workspace",
             },
             {
               revision: scope.revision + "-canceled",
@@ -75,14 +128,13 @@ export function views(ctx) {
               reason: "Unknown",
               image: "",
               secret: "version 2",
-              path: "/workspace",
             },
           ]
         : [],
     config: {
       branch: state.source?.branch ?? "main",
       root: state.source?.root ?? ".",
-      output: state.source?.output ?? "",
+      output: state.source?.output,
       packages: "none",
       automatic: false,
     },
@@ -104,11 +156,53 @@ export function views(ctx) {
   });
   d.rules ??= {};
   d.openPrs ??= ["5", "41", "42", "43", "55"];
-  d.storedPaths ??= {
-    cache: "/var/www/html/storage/cache.php",
-    uploads: "/var/www/html/storage/uploads",
-  };
+  d.storedPaths ??= { ...legacyPaths };
   d.appliedConfig ??= { ...d.config };
+  const dependency = d.dependency ?? { feature: false, version: "unknown" };
+  const dependencyGuidance = !dependency.feature
+    ? "Feature disabled; no dependency needed."
+    : dependency.version === "satisfied"
+      ? "Repository dependency is satisfied."
+      : `Repository dependency is ${dependency.version}. Update the package before deploying; this warning does not block release.`;
+  const dependencyFacts = {
+    Feature: dependency.feature ? "Enabled" : "Disabled",
+    Package: dependency.version,
+    Guidance: dependencyGuidance,
+  };
+  const validatePackages = (config, artifact) => {
+    const issue = packageIssue(d, config?.packages) ||
+      (artifact && packageIssue(d, artifactPackage(artifact)));
+    ensure(!issue, issue, 409);
+  };
+  const planCutover = (v) => {
+    const identities = cutoverIdentities(scope, v.target);
+    ensure(
+      v.database === true && v.dependencies === true && v.smoke === true,
+      "Verify database, dependencies and smoke tests before cutover.",
+      409,
+    );
+    return { target: v.target, ...identities, status: "Ready for review" };
+  };
+  const nextCutoverStatus = (v) => {
+    const plan = d.cutover;
+    ensure(plan, "Create a cutover plan first.", 409);
+    const { source, destination } = cutoverIdentities(scope, plan.target);
+    ensure(
+      plan.source === source && plan.destination === destination,
+      "Cutover service identities changed. Create a new cutover plan.",
+      409,
+    );
+    const transition = Object.hasOwn(cutoverTransitions, v.step)
+      ? cutoverTransitions[v.step]
+      : undefined;
+    ensure(
+      transition && plan.status === transition[0],
+      "Complete earlier cutover steps first.",
+      409,
+    );
+    ensure(["success", "failed"].includes(v.outcome), "Choose a valid outcome.");
+    return transition[1];
+  };
   const pipelineChange = "Delivery pipeline configuration";
   const matches = (marker, label) =>
     marker === label || marker.startsWith(label + " #");
@@ -195,6 +289,23 @@ export function views(ctx) {
       409,
     );
     return r;
+  };
+  const promotionFor = (source) => {
+    ensure(
+      ctx.scopes.some((s) => s.id === source && s.id !== scope.id),
+      "Source is outside your access.",
+      403,
+    );
+    const promotion = ctx.org.delivery?.promotions.find(
+      (p) => p.source === source && p.target === scope.id &&
+        p.status === "Awaiting target deployment",
+    );
+    ensure(promotion, "No staged promotion for this target.", 409);
+    artifactPackage(
+      promotion,
+      "Artifact package metadata is unavailable. Restage the promotion from the source release.",
+    );
+    return promotion;
   };
   const stagedTypes = {
     "Delivery build configuration": "build",
@@ -302,11 +413,24 @@ export function views(ctx) {
       return { Change: marker, Before: "Currently applied", After: "Staged" };
     });
   };
-  const stagedDetails = () => ({
+  const sourceIssue = () =>
+    d.sourceAccess === false
+      ? "Read-only repository token issuance failed"
+      : buildSourceError(scope.project, state.source, d.config);
+  const components = manifestsFor(scope.project).filter(
+    (entry) => entry.repo === state.source?.repository,
+  );
+  const component = components.find(
+    (entry) => entry.root === sourceDirectory(d.config.root),
+  );
+  const stagedDetails = (reuse = false, issue = sourceIssue()) => ({
     Service: scope.resource,
     Prerequisites: [
       "Environment running",
-      "Source and build ready",
+      ...[packageIssue(d, d.config.packages)].filter(Boolean),
+      reuse
+        ? "Reusing an existing artifact"
+        : issue || "Source and build ready",
       ...(d.pipeline?.migration === "required"
         ? ["Required migration passes"]
         : []),
@@ -316,28 +440,41 @@ export function views(ctx) {
   const servingWebSnapshot = () =>
     d.releases.find((r) => r.revision === scope.revision)?.webSnapshot
       ?? "Historical runtime evidence unavailable";
-  const reviewDetails = (artifact, summary) => ({
-    target: scope.resource,
-    summary,
-    changes: {
-      Commit: artifact.commit,
-      Image: artifact.image,
-      "Applied settings": { ...d.appliedConfig },
-      "Intended settings": { ...d.config },
-      "Web configuration": {
-        Before: servingWebSnapshot(),
-        After: captureWeb(ctx, runtime),
+  const reviewDetails = (artifact, summary, reuse = false) => {
+    validatePackages(d.config, reuse ? artifact : null);
+    const issue = reuse ? "" : sourceIssue();
+    return {
+      target: scope.resource,
+      summary,
+      changes: {
+        Commit: artifact.commit,
+        Image: artifact.image,
+        ...(reuse ? { "Artifact package": artifactPackage(artifact) } : {}),
+        "Applied settings": { ...d.appliedConfig },
+        "Intended settings": { ...d.config },
+        "Web configuration": {
+          Before: servingWebSnapshot(),
+          After: captureWeb(ctx, runtime),
+        },
+        Pending: String(state.pending.length),
+        "Secret reference versions at review": secretMetadata(captureSecretReferences(ctx)),
+        ...stagedDetails(reuse, issue),
+        Migration: d.pipeline?.migration || "None configured",
+        Pipeline: d.pipeline ? { ...d.pipeline } : "None configured",
       },
-      Pending: String(state.pending.length),
-      "Secret reference versions at review": secretMetadata(captureSecretReferences(ctx)),
-      ...stagedDetails(),
-      Migration: d.pipeline?.migration || "None configured",
-      Pipeline: d.pipeline ? { ...d.pipeline } : "None configured",
-    },
-    warnings: [
-      "A successful release changes traffic. Review schema and dependency compatibility.",
-    ],
-  });
+      warnings: [
+        ...(issue ? [issue] : []),
+        "A successful release changes traffic. Review schema and dependency compatibility.",
+      ],
+    };
+  };
+  // The sandbox keeps the failed revision and its audit event for inspection.
+  const failedRelease = (release) =>
+    result(
+      "Deployment failed",
+      `Release ${release.revision} failed. ${release.reason.replace(/\.$/, "")}. Traffic is unchanged.`,
+      { status: "failed", recordFailure: true },
+    );
   const add = (
     commit,
     outcome,
@@ -346,15 +483,9 @@ export function views(ctx) {
     branch = null,
   ) => {
     ready();
+    validatePackages(d.config, artifact);
     const resolved = artifact || resolveBuild(commit, branch);
-    const sourceFailure =
-      !artifact && d.sourceAccess === false
-        ? "Read-only repository token issuance failed"
-        : !artifact &&
-            state.source?.mode === "Static" &&
-            (d.config.output || state.source?.output) === "missing"
-          ? "Static output directory was not found"
-          : "";
+    const sourceFailure = artifact ? "" : sourceIssue();
     const pipelineFailure =
       d.pipeline?.migration === "required" && d.migrationResult === "failed"
         ? "Required migration failed"
@@ -384,6 +515,11 @@ export function views(ctx) {
       "Select a valid outcome.",
     );
     const revision = scope.resource.split("/").at(-1) + "-sim-" + ++d.serial;
+    const paths = captureReleasePaths(
+      artifact ? artifact.path : currentDirectory,
+      d.storedPaths,
+      d.releases.find((r) => r.revision === scope.revision && r.status === "Deployed")?.path,
+    );
     const r = {
       revision,
       webSnapshot: captureWeb(ctx, runtime),
@@ -413,18 +549,17 @@ export function views(ctx) {
           : "",
       image: resolved.image,
       secret: "version 3",
-      path: "/workspace",
+      ...paths,
       origin,
       artifactPromotion: !!artifact,
+      artifactPackage: artifact ? artifactPackage(artifact) : d.config.packages,
       failurePhase:
         outcome === "build-failure" ? (artifact ? "deploy" : "build") : "",
       trigger: "Manual",
       branch: branch || d.config.branch,
       packageAvailability:
         state.source?.mode === "Static" ? "Build only" : "Build and runtime",
-      pathCheck: d.storedPaths.cache.startsWith("/workspace/")
-        ? "Resolved refreshed cache path"
-        : "Stored cache path may be stale",
+      pathCheck: paths.path ? cacheOutcome(paths) : "Evidence unavailable",
       config: { ...d.config },
       pipeline: d.pipeline ? { ...d.pipeline } : null,
       pending: [...state.pending],
@@ -442,19 +577,22 @@ export function views(ctx) {
       state.latestReady = revision;
       applyCaptured(r);
     }
+    if (r.status === "Failed") return failedRelease(r);
+    if (r.post === "Failed")
+      return result(
+        "Post-deploy command failed",
+        "Traffic switched. Review deployment logs and any remaining staged changes.",
+        { status: "partial" },
+      );
+    if (r.status !== "Deployed")
+      return result(
+        "Deployment " + r.status,
+        `Release ${revision} is awaiting confirmation. Traffic is unchanged.`,
+        { status: "pending" },
+      );
     return result(
-      "Deployment " + r.status,
-      r.post === "Failed"
-        ? "Traffic switched; post-deploy command failed. Review deployment logs and any remaining staged changes."
-        : `Release ${revision}; traffic ${r.traffic.toLowerCase()}.`,
-      {
-        status:
-          r.post === "Failed"
-            ? "partial"
-            : ["Queued", "Unknown"].includes(r.status)
-              ? "pending"
-              : "verified",
-      },
+      "Deployment succeeded",
+      `Release ${revision} is serving traffic.`,
     );
   };
   // Infer only phases supported by the recorded lifecycle state.
@@ -519,17 +657,7 @@ export function views(ctx) {
     return observed;
   };
   const revisions = d.releases.map((x) => x.revision);
-  const previewPrs = d.previews.map((p) => p.pr);
-  const openPreviewPrs = previewPrs.filter((pr) => d.openPrs.includes(pr));
-  const wildcardPrs = d.previews.filter((p) => p.wildcard).map((p) => p.pr);
-  const noPreviews = previewPrs.length
-    ? undefined
-    : "No preview environments exist.";
-  const noOpenPreviews =
-    noPreviews ||
-    (openPreviewPrs.length
-      ? undefined
-      : "No previews have an open pull request.");
+  const preview = previews(ctx, d, running);
   const actions = [
     action(
       "review-staged-deployment",
@@ -548,7 +676,14 @@ export function views(ctx) {
         rowOnly: true,
         readOnly: true,
         disabled: state.pending.length ? undefined : "No pending changes.",
-        preview: () => ({ target: scope.resource, changes: stagedDetails() }),
+        preview: () => {
+          const issue = packageIssue(d, d.config.packages);
+          return {
+            target: scope.resource,
+            changes: stagedDetails(),
+            warnings: issue ? [issue] : [],
+          };
+        },
       },
     ),
     action(
@@ -621,6 +756,7 @@ export function views(ctx) {
           const details = reviewDetails(
             r,
             `Reuse the artifact from ${r.revision}.`,
+            true,
           );
           details.changes["Origin revision"] = r.revision;
           return details;
@@ -691,11 +827,9 @@ export function views(ctx) {
             (p) => p.target === scope.id && p.targetRevision === r.revision,
           );
           if (promotion) promotion.status = "Failed";
-          return result(
-            "Deployment failed",
-            "Serving traffic remains unchanged.",
-          );
+          return failedRelease(r);
         }
+        validatePackages(r.config, r);
         r.status = "Deployed";
         if (!r.artifactPromotion) r.build = "Finished";
         r.traffic = "Routed";
@@ -714,6 +848,15 @@ export function views(ctx) {
           "Deployment confirmed",
           `Traffic now serves ${r.revision}.`,
         );
+      },
+      {
+        preview: (v) => {
+          if (v.outcome === "success") {
+            const r = release(v.revision);
+            validatePackages(r.config, r);
+          }
+          return {};
+        },
       },
     ),
     action(
@@ -782,6 +925,8 @@ export function views(ctx) {
           409,
         );
         verifyRollbackReferences(r);
+        const issue = packageIssue(d, artifactPackage(r));
+        ensure(!issue, issue, 409);
         ensure(v.compatible, "Confirm compatibility before routing.", 409);
         state.traffic = { [r.revision]: 100 };
         scope.revision = r.revision;
@@ -796,6 +941,8 @@ export function views(ctx) {
         preview: (v) => {
           const target = release(v.revision);
           verifyRollbackReferences(target);
+          const issue = packageIssue(d, artifactPackage(target));
+          ensure(!issue, issue, 409);
           return {
             target: scope.resource,
             summary: `Route traffic to ${v.revision}.`,
@@ -829,6 +976,7 @@ export function views(ctx) {
         }),
         text("output", "Static output directory", d.config.output, {
           optional: true,
+          description: "Relative to the application root. Leave blank to serve that root.",
         }),
         select(
           "packages",
@@ -859,11 +1007,7 @@ export function views(ctx) {
             typeof v.automatic === "boolean",
           "Choose valid build settings.",
         );
-        ensure(
-          v.packages === "none" || d.packageEligible !== false,
-          "Selected package is not eligible for this plan and runtime.",
-          409,
-        );
+        validatePackages(v);
         d.config = { ...v };
         stageConfig("Delivery build configuration");
         return result(
@@ -872,292 +1016,7 @@ export function views(ctx) {
         );
       },
     ),
-    action(
-      "configure-preview",
-      "Configure preview automation",
-      "Choose a branch filter and settings for new previews.",
-      [
-        text("branch", "Branch filter", d.rule.branch),
-        toggle("wildcard", "Enable one-level wildcard HTTPS", d.rule.wildcard),
-        toggle("autoDelete", "Delete on pull request close", d.rule.autoDelete),
-      ],
-      (v) => {
-        ensure(/^[\w./-]+$/.test(v.branch), "Enter a valid branch filter.");
-        ensure(
-          typeof v.wildcard === "boolean" && typeof v.autoDelete === "boolean",
-          "Choose valid preview settings.",
-        );
-        d.rule = { ...d.rule, ...v };
-        return result(
-          "Preview rule saved",
-          "Existing previews retain their hostname settings.",
-        );
-      },
-    ),
-    action(
-      "create-preview-rule",
-      "Add preview automation",
-      "Choose isolated replication and hostname settings for a new automation.",
-      [
-        text("name", "Rule name", "experiments"),
-        text("branch", "Branch filter", "feature"),
-        select(
-          "database",
-          "Database",
-          ["new scale-to-zero", "new", "shared", "none"],
-          "new scale-to-zero",
-        ),
-        select(
-          "compute",
-          "Compute",
-          ["scale-to-zero", "current"],
-          "scale-to-zero",
-        ),
-        select("sockets", "WebSockets", ["none", "new", "shared"], "none"),
-        select("email", "Email", ["disabled", "sink"], "disabled"),
-        select("cache", "Cache", ["new", "shared", "none"], "new"),
-        select("storage", "Object storage", ["new", "shared", "none"], "none"),
-        select(
-          "secret",
-          "Linked secret reference",
-          ["none", "service-token-ref"],
-          "none",
-        ),
-        select(
-          "monitoring",
-          "Error monitoring",
-          ["inherit", "enabled", "disabled"],
-          "inherit",
-        ),
-        toggle("wildcard", "Enable wildcard HTTPS", false),
-        toggle("autoDelete", "Delete on close", true),
-      ],
-      (v) => {
-        ensure(
-          /^[a-z][a-z0-9-]{1,30}$/.test(v.name) &&
-            v.name !== "default" &&
-            !d.rules[v.name],
-          "Choose a unique rule name.",
-        );
-        ensure(/^[\w./-]+$/.test(v.branch), "Enter a valid branch filter.");
-        ensure(
-          ["new scale-to-zero", "new", "shared", "none"].includes(v.database) &&
-            typeof v.wildcard === "boolean" &&
-            typeof v.autoDelete === "boolean",
-          "Choose valid replication settings.",
-        );
-        const { compute, sockets, email } = v;
-        ensure(
-          ["scale-to-zero", "current"].includes(compute) &&
-            ["none", "new", "shared"].includes(sockets) &&
-            ["disabled", "sink"].includes(email),
-          "Choose valid preview resource settings.",
-        );
-        const { cache, storage, secret, monitoring } = v;
-        ensure(
-          ["new", "shared", "none"].includes(cache) &&
-            ["new", "shared", "none"].includes(storage) &&
-            ["none", "service-token-ref"].includes(secret) &&
-            ["inherit", "enabled", "disabled"].includes(monitoring),
-          "Choose valid preview resource settings.",
-        );
-        d.rules[v.name] = {
-          ...v,
-          cache,
-          storage,
-          secret,
-          monitoring,
-          compute,
-          sockets,
-          email,
-        };
-        return result(
-          "Preview automation created",
-          "New previews use this rule; linked secrets remain explicit references.",
-        );
-      },
-    ),
-    action(
-      "create-preview",
-      "Create preview",
-      "Enroll an open pull request, including outside the branch filter.",
-      [
-        select(
-          "pr",
-          "Open pull request",
-          d.openPrs,
-          d.openPrs.includes("42") ? "42" : d.openPrs[0],
-        ),
-        select(
-          "rule",
-          "Automation",
-          ["default", ...Object.keys(d.rules)],
-          "default",
-        ),
-        select(
-          "hostname",
-          "Wildcard setup",
-          ["pending", "ready", "failed"],
-          "pending",
-        ),
-      ],
-      (v) => {
-        running();
-        ensure(
-          d.openPrs.includes(v.pr),
-          "Choose an eligible open pull request.",
-          409,
-        );
-        ensure(
-          ["pending", "ready", "failed"].includes(v.hostname),
-          "Choose a valid hostname outcome.",
-        );
-        ensure(
-          !d.previews.some((p) => p.pr === v.pr),
-          "Preview already exists.",
-          409,
-        );
-        const ruleName = v.rule;
-        const rule = ruleName === "default" ? d.rule : d.rules[ruleName];
-        ensure(rule, "Preview rule not found.", 404);
-        d.previews.push({
-          pr: v.pr,
-          rule: ruleName,
-          database: rule.database,
-          compute: rule.compute,
-          sockets: rule.sockets,
-          email: rule.email,
-          cache: rule.cache,
-          storage: rule.storage,
-          secret: rule.secret,
-          monitoring: rule.monitoring,
-          autoDelete: rule.autoDelete,
-          base: `https://pr-${v.pr}.preview.example.test`,
-          wildcard: rule.wildcard,
-          hostname: rule.wildcard ? v.hostname : "disabled",
-        });
-        scope.previews = d.previews.length;
-        return result(
-          "Preview created",
-          "Base hostname remains available independently of wildcard setup.",
-        );
-      },
-    ),
-    action(
-      "set-preview-host",
-      "Update wildcard readiness",
-      "Record certificate and DNS readiness. The preview must have wildcard HTTPS enabled at creation.",
-      [
-        select("pr", "Pull request", wildcardPrs),
-        select(
-          "outcome",
-          "Hostname state",
-          ["pending", "ready", "failed"],
-          "pending",
-        ),
-      ],
-      (v) => {
-        const p = d.previews.find((x) => x.pr === v.pr);
-        ensure(p, "Preview not found.", 404);
-        ensure(
-          p.wildcard,
-          "Wildcard was not enabled when this preview was created.",
-          409,
-        );
-        ensure(
-          ["pending", "ready", "failed"].includes(v.outcome),
-          "Choose a valid hostname state.",
-        );
-        p.hostname = v.outcome;
-        return result(
-          "Hostname state updated",
-          `Wildcard setup is ${p.hostname}; the base URL remains available.`,
-        );
-      },
-      {
-        disabled:
-          noPreviews ||
-          (wildcardPrs.length
-            ? undefined
-            : "No previews were created with wildcard HTTPS enabled."),
-      },
-    ),
-    action(
-      "verify-preview-host",
-      "Verify preview hostname",
-      "Record synthetic HTTPS and tenant routing evidence. Tenant and deeper checks require a ready wildcard hostname.",
-      [
-        select("pr", "Pull request", previewPrs),
-        select("host", "Hostname", ["base", "tenant", "deeper"], "base"),
-        select("outcome", "Reachability", ["ready", "failed"], "ready"),
-      ],
-      (v) => {
-        const p = d.previews.find((x) => x.pr === v.pr);
-        ensure(p, "Preview not found.", 404);
-        ensure(
-          ["base", "tenant", "deeper"].includes(v.host) &&
-            ["ready", "failed"].includes(v.outcome),
-          "Choose valid evidence.",
-        );
-        if (v.host !== "base")
-          ensure(
-            p.wildcard && p.hostname === "ready",
-            "Wildcard hostname is pending or unavailable.",
-            409,
-          );
-        if (v.host === "deeper" && v.outcome === "ready")
-          p.review = "Escalate deeper hostname";
-        else if (v.host === "tenant")
-          p.tenant =
-            v.outcome === "ready" ? "HTTPS verified" : "Verification failed";
-        else
-          p.baseStatus =
-            v.outcome === "ready" ? "HTTPS verified" : "Verification failed";
-        return result(
-          "Preview hostname checked",
-          p.review || p.tenant || p.baseStatus,
-        );
-      },
-      { disabled: noPreviews },
-    ),
-    action(
-      "update-preview",
-      "Update preview",
-      "Simulate a push to an open pull request.",
-      [select("pr", "Open pull request", openPreviewPrs)],
-      (v) => {
-        running();
-        const p = d.previews.find((p) => p.pr === v.pr);
-        ensure(p, "Preview not found.", 404);
-        ensure(d.openPrs.includes(v.pr), "Pull request is closed.", 409);
-        p.pushes = (p.pushes || 0) + 1;
-        return result(
-          "Preview updated",
-          `Push ${p.pushes} built for pull request ${p.pr}.`,
-        );
-      },
-      { disabled: noOpenPreviews },
-    ),
-    action(
-      "close-preview",
-      "Close preview",
-      "Simulate pull request closure and cleanup.",
-      [select("pr", "Open pull request", openPreviewPrs)],
-      (v) => {
-        const i = d.previews.findIndex((p) => p.pr === v.pr);
-        ensure(i >= 0, "Preview not found.", 404);
-        ensure(d.openPrs.includes(v.pr), "Pull request is closed.", 409);
-        const autoDelete = d.previews[i].autoDelete;
-        d.openPrs = d.openPrs.filter((pr) => pr !== v.pr);
-        if (autoDelete) d.previews.splice(i, 1);
-        scope.previews = d.previews.length;
-        return result(
-          "Pull request closed",
-          autoDelete ? "Preview removed." : "Preview retained by policy.",
-        );
-      },
-      { disabled: noOpenPreviews },
-    ),
+    ...preview.actions,
     action(
       "plan-cutover",
       "Plan region cutover",
@@ -1166,8 +1025,7 @@ export function views(ctx) {
         select(
           "target",
           "Target region",
-          ["us-east1", "us-central1"],
-          "us-east1",
+          cutoverRegions.filter((region) => region !== scope.region),
         ),
         toggle("database", "Database migration verified", false),
         toggle(
@@ -1178,29 +1036,13 @@ export function views(ctx) {
         toggle("smoke", "Destination smoke test verified", false),
       ],
       (v) => {
-        ensure(
-          ["us-east1", "us-central1"].includes(v.target),
-          "Choose an available region.",
-        );
-        ensure(
-          v.database && v.dependencies && v.smoke,
-          "Verify database, dependencies and smoke tests before cutover.",
-          409,
-        );
-        d.cutover = {
-          target: v.target,
-          source: scope.resource,
-          destination: scope.resource.replace(
-            `/locations/${scope.region}/`,
-            `/locations/${v.target}/`,
-          ),
-          status: "Ready for review",
-        };
+        d.cutover = planCutover(v);
         return result(
           "Cutover plan staged",
           "Existing traffic and domains remain in place; schedule cleanup after the rollback window.",
         );
       },
+      { preview: (v) => reviewCutover(planCutover(v)) },
     ),
     action(
       "recover-path",
@@ -1211,7 +1053,7 @@ export function views(ctx) {
         ensure(v.store === "cache", "Choose a known store.");
         running();
         d.pathRecovered = true;
-        d.storedPaths.cache = "/workspace/storage/cache.php";
+        d.storedPaths.cache = refreshedCache;
         return result(
           "Stored path refreshed",
           "The cache now uses /workspace; subsequent releases can resolve the regenerated path.",
@@ -1222,31 +1064,13 @@ export function views(ctx) {
       "check-dependency",
       "Check runtime dependency",
       "Inspect synthetic repository package evidence before deployment.",
-      [
-        select("feature", "Feature", ["enabled", "disabled"], "enabled"),
-        select(
-          "version",
-          "Repository package",
-          ["missing", "outdated", "satisfied"],
-          "missing",
-        ),
-      ],
-      (v) => {
-        ensure(
-          ["enabled", "disabled"].includes(v.feature) &&
-            ["missing", "outdated", "satisfied"].includes(v.version),
-          "Choose valid dependency evidence.",
-        );
-        return inspect(
-          "Dependency check",
-          v.feature === "disabled"
-            ? "Feature disabled; no dependency needed."
-            : v.version === "satisfied"
-              ? "Repository dependency is satisfied."
-              : `Repository dependency is ${v.version}. Update the package before deploying; this warning does not block release.`,
-        );
+      [],
+      () => inspect("Dependency check", dependencyGuidance, { facts: dependencyFacts }),
+      {
+        roles: readers,
+        readOnly: true,
+        preview: () => ({ changes: dependencyFacts }),
       },
-      { roles: readers, readOnly: true },
     ),
     action(
       "promote-image",
@@ -1289,6 +1113,8 @@ export function views(ctx) {
           revision: r.revision,
           image: r.image,
           commit: r.commit,
+          path: r.path,
+          artifactPackage: artifactPackage(r),
           target: target.id,
           status: "Awaiting target deployment",
         };
@@ -1320,19 +1146,7 @@ export function views(ctx) {
         ),
       ],
       (v) => {
-        ensure(
-          ctx.scopes.some((s) => s.id === v.source && s.id !== scope.id),
-          "Source is outside your access.",
-          403,
-        );
-        const promotions = ctx.org.delivery?.promotions || [];
-        const p = promotions.find(
-          (x) =>
-            x.source === v.source &&
-            x.target === scope.id &&
-            x.status === "Awaiting target deployment",
-        );
-        ensure(p, "No staged promotion for this target.", 409);
+        const p = promotionFor(v.source);
         const outcome = add(
           "previous",
           v.outcome === "failed" ? "build-failure" : v.outcome || "success",
@@ -1350,17 +1164,20 @@ export function views(ctx) {
             : r.post === "Failed"
               ? "Post-deploy failed"
               : r.status;
-        return result(
-          p.status === "Deployed; smoke checks pending"
-            ? "Promoted image deployed"
-            : "Promotion outcome recorded",
-          `Target release ${r.revision}: ${p.status}. ${outcome.detail}`,
-          {
-            status: ["Queued", "Unknown"].includes(r.status)
-              ? "pending"
-              : "verified",
-          },
-        );
+        return {
+          ...outcome,
+          title:
+            p.status === "Deployed; smoke checks pending"
+              ? "Promoted image deployed"
+              : "Promotion outcome recorded",
+          detail: `Target release ${r.revision}: ${p.status}. ${outcome.detail}`,
+        };
+      },
+      {
+        preview: (v) => {
+          const p = promotionFor(v.source);
+          return reviewDetails(p, `Deploy the promoted image from ${p.revision}.`, true);
+        },
       },
     ),
     action(
@@ -1411,7 +1228,7 @@ export function views(ctx) {
     ),
     action(
       "set-dependency",
-      "Simulate repository push",
+      "Simulate dependency push",
       "Update the fixture repository package state.",
       [
         toggle("feature", "Feature enabled", true),
@@ -1443,33 +1260,17 @@ export function views(ctx) {
         select(
           "step",
           "Next step",
-          ["provision", "migrate", "smoke", "route", "cleanup"],
-          "provision",
+          Object.keys(cutoverTransitions),
+          Object.keys(cutoverTransitions).find(
+            (step) => cutoverTransitions[step][0] === d.cutover?.status,
+          ),
         ),
         select("outcome", "Simulated result", ["success", "failed"], "success"),
       ],
       (v) => {
+        const nextStatus = nextCutoverStatus(v);
         const p = d.cutover;
-        ensure(p, "Create a cutover plan first.", 409);
-        const transitions = {
-          provision: ["Ready for review", "Provisioned"],
-          migrate: ["Provisioned", "Data migrated"],
-          smoke: ["Data migrated", "Smoke tests passed"],
-          route: ["Smoke tests passed", "Traffic moved"],
-          cleanup: ["Traffic moved", "Cleanup scheduled"],
-        };
-        const t = transitions[v.step];
-        ensure(
-          t && p.status === t[0],
-          "Complete earlier cutover steps first.",
-          409,
-        );
-        const outcome = v.outcome;
-        ensure(
-          ["success", "failed"].includes(outcome),
-          "Choose a valid outcome.",
-        );
-        if (outcome === "failed") {
+        if (v.outcome === "failed") {
           p.lastFailure = `${v.step} failed`;
           return result(
             "Cutover step failed",
@@ -1477,11 +1278,17 @@ export function views(ctx) {
           );
         }
         p.lastFailure = "";
-        p.status = t[1];
+        p.status = nextStatus;
         return result(
           "Cutover progress recorded",
           `${p.status} in the simulated destination; source remains available through the rollback window.`,
         );
+      },
+      {
+        preview: (v) => {
+          nextCutoverStatus(v);
+          return reviewCutover(d.cutover);
+        },
       },
     ),
     action(
@@ -1601,7 +1408,7 @@ export function views(ctx) {
           "Package eligibility updated",
           v.eligible
             ? "Fixture plan and runtime support the package."
-            : "Package additions are blocked until eligibility is restored.",
+            : "Deployments that require a package are blocked until eligibility is restored or the package is removed.",
         );
       },
     ),
@@ -1712,7 +1519,7 @@ export function views(ctx) {
                 : r.reason || "Build and deployment output available.",
               Image: r.image,
               Secrets: r.secret,
-              "Working directory": r.path,
+              ...inspectReleasePaths(r),
             },
           },
         );
@@ -1782,9 +1589,6 @@ export function views(ctx) {
         ["promote-image", "accept-promotion", "promotion-smoke"].includes(a.id)
       )
         a.disabled = "No other authorized environment is available.";
-  if (!d.openPrs.length)
-    actions.find((a) => a.id === "create-preview").disabled =
-      "No eligible open pull requests.";
   return [
     {
       id: "deployments",
@@ -1804,15 +1608,7 @@ export function views(ctx) {
       },
       sections: [
         section("Runtime dependency", [
-          row("repository-dependency", {
-            Feature: d.dependency?.feature ? "Enabled" : "Disabled",
-            Package: d.dependency?.version || "unknown",
-            Guidance: !d.dependency?.feature
-              ? "Feature disabled"
-              : d.dependency.version === "satisfied"
-                ? "Satisfied"
-                : "Update the repository package before deploying",
-          }),
+          row("repository-dependency", dependencyFacts),
         ]),
         section(
           "Active and history",
@@ -1864,7 +1660,7 @@ export function views(ctx) {
                   trigger: r.trigger || "Manual",
                   image: r.image,
                   secretReferenceVersions: secretMetadata(r.secretReferences),
-                  workingDirectory: r.path,
+                  workingDirectory: inspectReleasePaths(r)["Working directory"],
                 },
               },
             ),
@@ -1888,23 +1684,21 @@ export function views(ctx) {
             },
             {
               details: {
-                output: d.config.output || "Application root",
-                detectedManifests:
-                  state.source?.repository === "notarydash/portal"
-                    ? ["apps/web", "apps/admin"]
-                    : state.source?.repository === "notarydash/signing"
-                      ? ["Repository root"]
-                      : state.source?.repository === "examples/plain-html"
-                        ? ["Plain HTML at repository root"]
-                        : [],
-                frameworkDefaults:
-                  state.source?.repository === "notarydash/portal"
-                    ? "Node 22; static output dist"
-                    : state.source?.repository === "notarydash/signing"
-                      ? "PHP 8.4; process serving"
-                      : state.source?.repository === "examples/plain-html"
-                        ? "HTML; static output Application root; Static only"
-                        : "Not detected",
+                output: sourceDirectory(d.config.output) || "Application root",
+                validation: packageIssue(d, d.config.packages) || sourceIssue() || "Source and build ready",
+                detectedManifests: components.map((entry) => ({
+                  directory: entry.root || "Repository root",
+                  manifest: entry.manifest,
+                })),
+                frameworkDefaults: component
+                  ? {
+                      runtime: component.runtime,
+                      serving: component.runtime === "HTML" ? "Static only" : component.mode,
+                      ...(component.outputs
+                        ? { outputs: component.outputs.map((path) => path || "Application root") }
+                        : {}),
+                    }
+                  : "Not detected",
                 appliedConfig: d.appliedConfig,
                 packages: d.config.packages,
                 packageAvailability:
@@ -1990,57 +1784,7 @@ export function views(ctx) {
               ),
             ),
         ]),
-        section("Preview automation rules", [
-          row("default", {
-            Rule: "default",
-            Branch: d.rule.branch,
-            Database: "new scale-to-zero",
-            Wildcard: d.rule.wildcard ? "Enabled" : "Disabled",
-          }),
-          ...Object.entries(d.rules).map(([id, r]) =>
-            row(id, {
-              Rule: id,
-              Branch: r.branch,
-              Database: r.database,
-              Wildcard: r.wildcard ? "Enabled" : "Disabled",
-            }),
-          ),
-        ]),
-        section(
-          "Preview environments",
-          d.previews.map((p) =>
-            row(
-              p.pr,
-              {
-                PR: p.pr,
-                Base: p.base,
-                Wildcard: p.wildcard ? "Enabled" : "Disabled",
-                Hostname: p.hostname,
-              },
-              {
-                details: {
-                  inheritance: "Baseline resources",
-                  configuration: "Preview-only configuration",
-                  rule: p.rule,
-                  database: p.database,
-                  compute: p.compute,
-                  sockets: p.sockets,
-                  email: p.email,
-                  secrets: p.secret,
-                  cache: p.cache,
-                  storage: p.storage,
-                  monitoring: p.monitoring,
-                  limit: "One hostname level",
-                  tenant: p.tenant || "Not checked",
-                  baseStatus: p.baseStatus || "Available",
-                  review: p.review || "None",
-                  pushes: p.pushes || 0,
-                },
-              },
-            ),
-          ),
-          { empty: "No previews." },
-        ),
+        ...preview.sections,
       ],
       actions,
     },

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { context, world } from "../../server/lab/sample.js";
 import { views } from "./index.js";
+import { buildSourceError, manifestsFor } from "./manifests.js";
 import { views as deliveryViews } from "../delivery/index.js";
 import { views as runtimeViews } from "../runtime/index.js";
 import { validate } from "../../server/lab/kit.js";
@@ -290,4 +291,134 @@ test("repository, replica and service inventory boundaries follow the active pro
       }),
     { code: 409 },
   );
+});
+
+test("imports only produced output and tags the scoped Statamic fixture", () => {
+  const db = world();
+  const nd = context(db, "admin", "nd-dev");
+  const acme = context(db, "admin", "ac-dev");
+  const html = {
+    repo: "examples/plain-html",
+    name: "HTML example",
+    runtime: "HTML",
+    mode: "Static",
+  };
+  assert.equal(
+    run(nd, "import-app", { ...html, output: "dist" }).status,
+    "failed",
+  );
+  assert.equal(db.scopes.length, 3);
+  const statamic = {
+    repo: "examples/statamic",
+    name: "Statamic example",
+    runtime: "PHP 8.4",
+    mode: "Process",
+  };
+  const importAction = views(acme)
+    .find(({ id }) => id === "sources")
+    .actions.find(({ id }) => id === "import-app");
+  assert.throws(() => importAction.run(statamic), { code: 403 });
+  const created = run(nd, "import-app", statamic).links[0].scope;
+  assert.equal(db.states[created].source.framework, "Statamic");
+  const preview = views(nd)
+    .find(({ id }) => id === "sources")
+    .actions.find(({ id }) => id === "import-app")
+    .preview({
+      ...statamic,
+      root: ".",
+      name: "Dot Statamic",
+    });
+  assert.equal(preview.changes["Detected file"], "composer.json");
+  assert.equal(preview.changes["Build and runtime root"], "/");
+  const dot = run(nd, "import-app", {
+    ...statamic,
+    root: ".",
+    name: "Dot Statamic",
+  }).links[0].scope;
+  assert.equal(db.states[dot].source.root, "");
+  assert.equal(db.states[dot].source.framework, "Statamic");
+  const htmlDot = run(nd, "import-app", {
+    ...html,
+    root: ".",
+    output: ".",
+  }).links[0].scope;
+  assert.equal(db.states[htmlDot].source.output, "");
+  const ordinary = run(nd, "import-app").links[0].scope;
+  assert.equal(db.states[ordinary].source.framework, undefined);
+});
+
+test("build overrides are checked against the selected project's manifest", () => {
+  const portal = {
+    repository: "notarydash/portal",
+    root: "apps/web",
+    runtime: "Node 22",
+    mode: "Static",
+    output: "dist",
+  };
+  for (const output of ["", "dist", "public", "build"]) {
+    assert.equal(
+      buildSourceError("notarydash", portal, { root: "apps/admin", output }),
+      "",
+    );
+  }
+  for (const root of ["", "apps/missing", "../web", "/apps/web"]) {
+    assert.match(
+      buildSourceError("notarydash", portal, { root }),
+      /root|relative/,
+    );
+  }
+  assert.match(
+    buildSourceError("notarydash", portal, { output: "not-built-anywhere" }),
+    /not produced/,
+  );
+  assert.match(buildSourceError("acme-labs", portal), /authorized inventory/);
+  assert.match(
+    buildSourceError("notarydash", {
+      ...portal,
+      repository: "notarydash/unknown",
+    }),
+    /authorized inventory/,
+  );
+  const html = {
+    repository: "examples/plain-html",
+    root: "",
+    runtime: "HTML",
+    mode: "Static",
+    output: "",
+  };
+  assert.equal(
+    buildSourceError("notarydash", html, { root: ".", output: "" }),
+    "",
+  );
+  assert.match(
+    buildSourceError("notarydash", html, { output: "public" }),
+    /not produced/,
+  );
+  assert.ok(!manifestsFor("acme-labs").some((entry) => entry.framework));
+});
+
+test("template creation cannot shadow a project fixture repository", () => {
+  const db = world();
+  const nd = context(db, "admin", "nd-dev");
+  for (const repo of ["portal", "signing", "web"]) {
+    assert.throws(
+      () => run(nd, "template-app", { template: "Static HTML", repo }),
+      { code: 409 },
+    );
+    assert.match(
+      buildSourceError("notarydash", {
+        repository: "notarydash/" + repo,
+        root: "",
+        runtime: "Static HTML",
+        mode: "Static",
+        output: "",
+      }),
+      /root|runtime|inventory/,
+    );
+  }
+  const id = run(nd, "template-app", {
+    template: "Static HTML",
+    repo: "new-html-example",
+  }).links[0].scope;
+  assert.equal(buildSourceError("notarydash", db.states[id].source), "");
 });

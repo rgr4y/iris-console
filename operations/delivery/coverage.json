@@ -11,7 +11,7 @@
   },
   "AUD-015": {
     "view": "deployments",
-    "check": "Review staged settings, deploy with success, failure, queued or unknown, then reconcile.",
+    "check": "Compare the result, history and activity after failed and queued deployments. Confirm that a failed build keeps prior traffic and a failed post-deploy check reports partial completion.",
     "remaining": "Verify actual provider operation, image and migrations in a disposable environment."
   },
   "AUD-016": {
@@ -46,7 +46,7 @@
   },
   "AUD-022": {
     "view": "deployments",
-    "check": "Create two rules with separate database, cache, storage, linked-secret reference and monitoring choices; enroll previews and close a PR.",
+    "check": "Set a preview rule, simulate matching and excluded branches, retry failed setup and inspect the captured revision. Compare manual enrollment with automatic expiry and cleanup on close.",
     "remaining": "Verify replication, linked-secret access and teardown in a disposable environment."
   },
   "AUD-023": {
@@ -56,17 +56,17 @@
   },
   "AUD-084": {
     "view": "deployments",
-    "check": "Inspect fixture-detected manifests and stage a relative application root.",
+    "check": "Compare detected components with the staged root. A missing root fails the build and keeps the serving revision.",
     "remaining": "Verify detected repository manifests against provider data."
   },
   "AUD-085": {
     "view": "deployments",
-    "check": "Stage a package and inspect static build-only versus process availability after deployment.",
+    "check": "Stage a package, revoke eligibility, and verify deployment review blocks it while preserving staged changes. Restore eligibility and inspect static build-only versus process availability.",
     "remaining": "Verify runtime and plan eligibility and inspect the package in a real artifact."
   },
   "AUD-100": {
     "view": "deployments",
-    "check": "Plan a region target; progress provision, migration, smoke, routing and cleanup; retry a failed step.",
+    "check": "Plan a destination in a different region. Reject stale or same-region targets before routing or cleanup. Retry failed steps without changing source traffic.",
     "remaining": "Domain routing and real infrastructure operations remain with their owning domains."
   },
   "AUD-102": {
@@ -91,22 +91,22 @@
   },
   "AUD-130": {
     "view": "deployments",
-    "check": "Simulate repository pushes with missing, outdated, satisfied and disabled dependencies.",
+    "check": "Use Simulate dependency push to set missing, outdated, satisfied and disabled dependency evidence, then confirm Check runtime dependency and the environment summary agree.",
     "remaining": "Connect warning to actual repository package detection."
   },
   "AUD-143": {
     "view": "deployments",
-    "check": "Enable wildcard for a new preview; record pending, failed or ready, verify tenant and escalate a deeper host.",
+    "check": "Create previews in separate scopes and verify distinct reserved hosts. Check base, tenant and deeper hostnames separately through setup, retry and closure.",
     "remaining": "Verify certificate readiness, HTTPS and cleanup in a disposable repository."
   },
   "AUD-144": {
     "view": "deployments",
-    "check": "Compare old and new paths, refresh cache only, and confirm the next release resolves it.",
+    "check": "Inspect the selected release for old and new working directories, symlink compatibility, redacted trace comparison, and stored cache and uploads outcomes. Refresh cache only and verify the new release, queued snapshot isolation, and unchanged historical evidence.",
     "remaining": "Verify actual persisted paths and runtime traces live."
   },
   "AUD-150": {
     "view": "deployments",
-    "check": "Inspect fixture defaults; stage static output, use empty root and simulate a missing output build.",
+    "check": "Deploy an imported static component with its supported outputs. Check that a missing output fails both manual and push builds without routing traffic.",
     "remaining": "Verify creation-time defaults and publishing against provider data."
   }
 }

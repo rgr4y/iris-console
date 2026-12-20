@@ -1,14 +1,21 @@
 {
   "scope": "ops-delivery",
-  "task": "43a76953-5dd9-8125-9855-f90f5d7f20b6",
+  "task": "43c76953-5dd9-81da-982c-d8af6812ec29",
   "decision": "approved",
   "contributors": [
     "artifact-review",
     "delivery-accuracy",
-    "delivery-ops"
+    "delivery-ops",
+    "iris-build-sources",
+    "iris-deployment-results",
+    "iris-preview-events",
+    "package-checks",
+    "region-cutover",
+    "release-paths",
+    "statamic-scope"
   ],
-  "reviewer": "artifact-provenance-review",
+  "reviewer": "release-results-gate",
   "fresh_context": true,
-  "digest": "c839b954396e8773be62d8b82abe588c1991bb80b21e92be6e8416ad27ee1cd0",
-  "evidence": "Independent review: inspected artifact resolution, current configuration and pipeline preview, lineage, branch and confirmation binding; 56 delivery tests passed including promotion and stale review; digest matched before and after."
+  "digest": "152e4064b76f235a6508117a5bc173c69d4426d4a4d41bb2f3b93b3af4bb9819",
+  "evidence": "96 delivery/workspace tests passed. Independent API promotion matrix verified failed, pending, partial, verified, and failed reconciliation with retained serving and history. Reviewed recorded-failure audit and replay contract, plus worker disposable mobile Brave run and screenshot evidence. Scope digest matched before and after."
 }

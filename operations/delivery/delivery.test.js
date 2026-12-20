@@ -72,6 +72,108 @@ test("roles and invalid references are explicit", () => {
   ]);
   assert.throws(() => run("redeploy", { revision: "missing" }));
 });
+test("cutover planning and review exclude the current service region", () => {
+  const { c, v, run } = setup();
+  c.scope.region = "us-east1";
+  c.scope.resource = "projects/notarydash/locations/us-east1/services/portal";
+  const before = structuredClone(c.scope);
+  const traffic = structuredClone(c.state.traffic);
+  const plan = v().actions.find((a) => a.id === "plan-cutover");
+  const target = plan.fields.find((f) => f.key === "target");
+  assert.equal(target.value, "us-central1");
+  assert.deepEqual(
+    target.options.map((option) => option.value),
+    ["us-central1"],
+  );
+  const inputs = {
+    target: "us-east1",
+    database: true,
+    dependencies: true,
+    smoke: true,
+  };
+  assert.throws(() => plan.preview(inputs), /source region/i);
+  assert.throws(() => run("plan-cutover", inputs), /source region/i);
+  assert.throws(
+    () => run("plan-cutover", { ...inputs, target: "invalid" }),
+    /available region/i,
+  );
+  assert.equal(c.state.delivery.cutover, undefined);
+  assert.deepEqual(c.scope, before);
+  assert.deepEqual(c.state.traffic, traffic);
+
+  const crossRegion = { ...inputs, target: target.value };
+  const review = plan.preview(crossRegion);
+  assert.equal(
+    review.target,
+    "projects/notarydash/locations/us-central1/services/portal",
+  );
+  run("plan-cutover", crossRegion);
+  assert.equal(c.state.delivery.cutover.destination, review.target);
+  assert.equal(c.state.delivery.cutover.source, before.resource);
+
+  c.scope.project = "acme-labs";
+  assert.throws(() => plan.preview(crossRegion), /source service/i);
+  assert.throws(() => run("plan-cutover", crossRegion), /source service/i);
+});
+
+test("cutover rejects stale or invalid plans before review, routing, or cleanup", () => {
+  for (const step of ["route", "cleanup"]) {
+    const { c, v, run } = setup();
+    run("plan-cutover", {
+      target: "us-east1",
+      database: true,
+      dependencies: true,
+      smoke: true,
+    });
+    for (const prior of [
+      "provision",
+      "migrate",
+      "smoke",
+      ...(step === "cleanup" ? ["route"] : []),
+    ]) {
+      run("advance-cutover", { step: prior, outcome: "success" });
+    }
+    const valid = structuredClone(c.state.delivery.cutover);
+    const before = structuredClone(c.scope);
+    const traffic = structuredClone(c.state.traffic);
+    for (const stale of [
+      { ...valid, target: c.scope.region, destination: valid.source },
+      { ...valid, source: valid.source + "-old" },
+      { ...valid, target: "us-central1" },
+      {
+        ...valid,
+        destination: valid.destination.replace("/notarydash/", "/acme-labs/"),
+      },
+      { ...valid, destination: valid.source },
+    ]) {
+      c.state.delivery.cutover = stale;
+      const snapshot = structuredClone(stale);
+      const advance = v().actions.find((a) => a.id === "advance-cutover");
+      const inputs = { step, outcome: "success" };
+      assert.throws(() => advance.preview(inputs), /region|identities/i);
+      assert.throws(() => run("advance-cutover", inputs), /region|identities/i);
+      assert.deepEqual(c.state.delivery.cutover, snapshot);
+      assert.deepEqual(c.scope, before);
+      assert.deepEqual(c.state.traffic, traffic);
+    }
+    c.state.delivery.cutover = valid;
+    const advance = v().actions.find((a) => a.id === "advance-cutover");
+    assert.equal(
+      advance.preview({ step, outcome: "success" }).target,
+      valid.destination,
+    );
+    run("advance-cutover", { step, outcome: "failed" });
+    assert.equal(valid.lastFailure, step + " failed");
+    assert.deepEqual(c.scope, before);
+    assert.deepEqual(c.state.traffic, traffic);
+    run("advance-cutover", { step, outcome: "success" });
+    assert.equal(
+      valid.status,
+      step === "route" ? "Traffic moved" : "Cleanup scheduled",
+    );
+    assert.equal(valid.lastFailure, "");
+  }
+});
 test("cutover prerequisites and recovery remain explicit", () => {
   const { c, run } = setup();
   assert.throws(() =>
@@ -95,12 +197,14 @@ test("cutover prerequisites and recovery remain explicit", () => {
 });
 test("dependency checks use repository state and promote only verified images", () => {
   const { run } = setup();
+  run("set-dependency", { feature: true, version: "missing" });
   assert.match(
-    run("check-dependency", { feature: "enabled", version: "missing" }).detail,
+    run("check-dependency").detail,
     /missing/i,
   );
+  run("set-dependency", { feature: false, version: "missing" });
   assert.match(
-    run("check-dependency", { feature: "disabled", version: "missing" }).detail,
+    run("check-dependency").detail,
     /disabled/i,
   );
   assert.throws(() =>
@@ -927,7 +1031,7 @@ test("promotion preserves canceled, unknown and post-deploy failure evidence", (
     "queued",
     "unknown",
     "post-failure",
-    "build-failure",
+    "failed",
   ]) {
     const db = world();
     const source = context(db, "admin", "nd-dev");
@@ -940,7 +1044,17 @@ test("promotion preserves canceled, unknown and post-deploy failure evidence", (
       revision: source.scope.revision,
       target: "nd-prod",
     });
-    run(target, "accept-promotion", { source: "nd-dev", outcome });
+    const { status } = run(target, "accept-promotion", {
+      source: "nd-dev",
+      outcome,
+    });
+    const expected = {
+      failed: "failed",
+      "post-failure": "partial",
+      queued: "pending",
+      unknown: "pending",
+    };
+    assert.equal(status, expected[outcome]);
     const r = target.state.delivery.releases[0];
     const checkPhases = () => {
       const phases = run(target, "inspect-release", { revision: r.revision })
@@ -1433,4 +1547,93 @@ test("redeploy group drafts are environment-bound and reject a label change befo
     action: "redeploy-saved-group",
     values: { outcome: "healthy" },
   }), /identity or label changed/);
+});
+
+test("release inspection preserves cache and upload evidence across queued deployments and recovery", () => {
+  const { c, v, run } = setup();
+  v();
+  const [current, previous, failed, canceled] = c.state.delivery.releases;
+  const inspect = (revision) => run("inspect-release", { revision });
+  const fields = (revision) => inspect(revision).facts;
+
+  assert.equal(fields(previous.revision)["Working directory"], "/var/www/html");
+  const before = fields(current.revision);
+  assert.equal(before["Working directory"], "/workspace");
+  assert.match(before["Compatibility"], /symlink/i);
+  assert.match(fields(previous.revision)["Redacted trace comparison"], /unavailable/i);
+  assert.match(before["Redacted trace comparison"], /\/var\/www\/html.*\/workspace/);
+  assert.equal(before["Stored cache path"], "/var/www/html/storage/cache.php");
+  assert.equal(before["Stored uploads path"], "/var/www/html/storage/uploads");
+  for (const entry of [failed, canceled]) {
+    assert.equal(fields(entry.revision)["Working directory"], "Evidence unavailable");
+    assert.equal(fields(entry.revision)["Stored cache path"], undefined);
+  }
+
+  run("start-deployment", { commit: "main", outcome: "queued" });
+  const queued = c.state.delivery.releases[0].revision;
+  assert.equal(fields(queued)["Stored cache path"], undefined);
+  run("recover-path", { store: "cache" });
+  run("reconcile-deployment", { revision: queued, outcome: "success" });
+  assert.equal(fields(queued)["Stored cache path"], before["Stored cache path"]);
+
+  run("start-deployment", { commit: "main", outcome: "success" });
+  const recovered = fields(c.scope.revision);
+  assert.equal(recovered["Stored cache path"], "/workspace/storage/cache.php");
+  assert.equal(recovered["Cache outcome"], "Resolved refreshed cache path");
+  assert.equal(recovered["Stored uploads path"], before["Stored uploads path"]);
+  assert.match(recovered["Uploads outcome"], /unchanged/i);
+  assert.deepEqual(fields(current.revision), before);
+
+  run("redeploy", { revision: previous.revision });
+  const reused = fields(c.scope.revision);
+  assert.equal(reused["Working directory"], "/var/www/html");
+  assert.equal(reused["Stored cache path"], recovered["Stored cache path"]);
+  assert.match(reused["Cache outcome"], /cannot resolve/i);
+});
+
+test("promoted and grouped releases retain the old image path with scoped store evidence", () => {
+  const db = world();
+  const source = context(db, "admin", "nd-dev");
+  const target = context(db, "admin", "nd-prod");
+  const invoke = (ctx, view, id, data) =>
+    views(ctx)
+      .find((item) => item.id === view)
+      .actions.find((action) => action.id === id)
+      .run(data);
+  const deploy = (ctx, id, data) => invoke(ctx, "deployments", id, data);
+  const inspect = (ctx, revision = ctx.scope.revision) =>
+    deploy(ctx, "inspect-release", { revision }).facts;
+  const previous = source.scope.revision + "-previous";
+
+  deploy(source, "recover-path", { store: "cache" });
+  deploy(source, "promote-image", { revision: previous, target: "nd-prod" });
+  deploy(target, "accept-promotion", { source: "nd-dev", outcome: "success" });
+  assert.equal(inspect(target)["Working directory"], "/var/www/html");
+  assert.equal(inspect(target)["Stored cache path"], "/var/www/html/storage/cache.php");
+
+  deploy(source, "rollback-traffic", { revision: previous, compatible: true });
+  invoke(source, "redeploy-groups", "configure-redeploy-group", { target0: true });
+  invoke(source, "redeploy-groups", "redeploy-saved-group", { outcome: "healthy" });
+  assert.equal(inspect(source)["Working directory"], "/var/www/html");
+  assert.equal(inspect(source)["Stored cache path"], "/workspace/storage/cache.php");
+  assert.equal(inspect(source, previous)["Stored cache path"], "/var/www/html/storage/cache.php");
+});
+
+test("release evidence omits unfamiliar path values and keeps deployment phase filtering", () => {
+  const { c, v, run } = setup();
+  v();
+  c.state.delivery.storedPaths.uploads = "/sensitive/synthetic-tenant-token";
+  run("start-deployment", { commit: "main", outcome: "success" });
+  const detail = run("inspect-release", { revision: c.scope.revision, phase: "deploy" });
+  assert.deepEqual(detail.sections[0].rows.map(({ id }) => id), ["deploy"]);
+  assert.equal(detail.facts["Stored uploads path"], "Evidence unavailable");
+  assert.match(detail.facts["Redacted trace comparison"], /\[redacted\]/);
+  assert.doesNotMatch(JSON.stringify(detail), /synthetic-tenant-token/);
+
+  const stored = c.state.delivery.releases[0];
+  stored.storedPaths.cache = "/sensitive/synthetic-tenant-token";
+  stored.previousPath = "/sensitive/synthetic-tenant-token";
+  const historical = run("inspect-release", { revision: stored.revision });
+  assert.match(historical.facts["Redacted trace comparison"], /unavailable/i);
+  assert.doesNotMatch(JSON.stringify(historical), /synthetic-tenant-token/);
 });

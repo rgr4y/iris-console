@@ -18,16 +18,18 @@ import {
   toggle,
 } from "../../server/lab/kit.js";
 
+import {
+  buildSourceError,
+  hasFixtureRepository,
+  manifestsFor,
+  missingStaticOutput,
+  sourceDirectory,
+} from "./manifests.js";
+
 const safeName = (name) =>
   ensure(
     /^[a-zA-Z][a-zA-Z0-9 -]{1,41}[a-zA-Z0-9]$/.test(name),
     "Use 3–43 letters, numbers, spaces or dashes.",
-  );
-const directory = (path) =>
-  ensure(
-    !path ||
-      path.split("/").every((p) => /^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(p)),
-    "Use a relative directory inside the repository.",
   );
 const sourceFields = (repositories, component) => [
   select(
@@ -102,54 +104,6 @@ function plan(v) {
   return { shared, cost };
 }
 const contextLink = (scope) => go("Open environment", "applications", scope.id);
-const notaryDashManifests = [
-  {
-    repo: "notarydash/signing",
-    name: "Signing room",
-    root: "",
-    manifest: "composer.json",
-    runtime: "PHP 8.4",
-    mode: "Process",
-  },
-  {
-    repo: "notarydash/portal",
-    name: "Customer portal",
-    root: "apps/web",
-    manifest: "package.json",
-    runtime: "Node 22",
-    mode: "Static",
-    output: "dist",
-  },
-  {
-    repo: "notarydash/portal",
-    name: "Admin portal",
-    root: "apps/admin",
-    manifest: "package.json",
-    runtime: "Node 22",
-    mode: "Static",
-    output: "dist",
-  },
-  {
-    repo: "examples/plain-html",
-    name: "Welcome site",
-    root: "",
-    manifest: "index.html",
-    runtime: "HTML",
-    mode: "Static",
-    output: "",
-  },
-];
-const acmeManifests = [
-  {
-    repo: "acme-labs/portal",
-    name: "Acme customer site",
-    root: "",
-    manifest: "package.json",
-    runtime: "Node 22",
-    mode: "Static",
-    output: "dist",
-  },
-];
 export function views(ctx) {
   const { scope: s, org, state, scopes } = ctx;
   const role = ctx.role;
@@ -158,12 +112,7 @@ export function views(ctx) {
   const data = (org.workspace ??= { mappings: [], temporary: [] });
   const local = (state.workspace ??= {});
   const mappings = data.mappings.filter((m) => m.scope === s.id);
-  const manifests =
-    s.project === "notarydash"
-      ? notaryDashManifests
-      : s.project === "acme-labs"
-        ? acmeManifests
-        : [];
+  const manifests = manifestsFor(s.project);
   const repositories = [...new Set(manifests.map((entry) => entry.repo))];
   const defaultSource = {
     repository:
@@ -381,34 +330,26 @@ export function views(ctx) {
       403,
     );
     safeName(v.name);
-    directory(v.root);
-    directory(v.output);
     ensure(
       !scopes.some((x) => x.app.toLowerCase() === v.name.toLowerCase()),
       "Application name already in use.",
       409,
     );
-    ensure(
-      v.repo !== "examples/plain-html" ||
-        (v.mode === "Static" && v.runtime === "HTML"),
-      "Plain HTML requires static serving and HTML runtime.",
-    );
+    const source = {
+      repository: v.repo,
+      branch: v.branch,
+      root: sourceDirectory(v.root),
+      mode: v.mode,
+      runtime: v.runtime,
+      output: sourceDirectory(v.output),
+    };
+    const error = buildSourceError(s.project, source);
+    ensure(!error || error === missingStaticOutput, error);
     const component = manifests.find(
-      (entry) => entry.repo === v.repo && entry.root === (v.root ?? ""),
+      (entry) => entry.repo === source.repository && entry.root === source.root,
     );
-    ensure(
-      !v.root || component,
-      "Application root is missing from this repository.",
-    );
-    ensure(
-      !component || component.runtime === v.runtime,
-      "Choose the build runtime supported by the selected component.",
-    );
-    ensure(
-      v.runtime !== "HTML" || v.mode === "Static",
-      "HTML requires static serving.",
-    );
-    return component;
+    if (component?.framework) source.framework = component.framework;
+    return { component, source, error };
   };
   const applications = {
     id: "applications",
@@ -674,7 +615,7 @@ export function views(ctx) {
     sections: [
       section(
         "Detected components",
-        manifests.map(({ manifest, ...config }) =>
+        manifests.map(({ manifest, outputs, framework, ...config }) =>
           row(
             config.repo + "/" + config.root,
             {
@@ -686,6 +627,8 @@ export function views(ctx) {
             {
               details: {
                 manifest,
+                ...(framework ? { framework } : {}),
+                ...(outputs ? { outputs } : {}),
                 buildRoot: config.root || "/",
                 runtimeRoot: config.root || "/",
                 staticOutput:
@@ -721,34 +664,18 @@ export function views(ctx) {
         "Preview the application root, serving mode and build output. Iris creates an isolated environment.",
         sourceFields(repositories, manifests[0]),
         (v) => {
-          repoCheck(v);
-          if (
-            v.mode === "Static" &&
-            !["", "dist", "public", "build"].includes(v.output)
-          )
+          const { source, error } = repoCheck(v);
+          if (error)
             return result(
               "Build failed",
-              "The output directory was not produced. No application was published.",
+              error + " No application was published.",
               { status: "failed" },
             );
-          return create(
-            v.name,
-            "Development",
-            {
-              repository: v.repo,
-              branch: v.branch,
-              root: v.root,
-              mode: v.mode,
-              runtime: v.runtime,
-              output: v.output ?? "",
-            },
-            {},
-            v.region,
-          );
+          return create(v.name, "Development", source, {}, v.region);
         },
         {
           preview: (v) => {
-            const component = repoCheck(v);
+            const { component, source } = repoCheck(v);
             return {
               target: v.repo + "@" + v.branch,
               changes: {
@@ -756,10 +683,11 @@ export function views(ctx) {
                 "Detected file":
                   component?.manifest ||
                   "Choose a root or provide build settings",
-                "Build and runtime root": v.root || "/",
+                "Build and runtime root": source.root || "/",
                 "Directory served":
-                  v.mode === "Static"
-                    ? [v.root, v.output].filter(Boolean).join("/") || "/"
+                  source.mode === "Static"
+                    ? [source.root, source.output].filter(Boolean).join("/") ||
+                      "/"
                     : "Runtime process",
               },
             };
@@ -778,9 +706,11 @@ export function views(ctx) {
         (v) => {
           ensure(slug(v.repo), "Use a repository slug.");
           safeName(v.name);
+          const repository = s.project + "/" + v.repo;
           ensure(
             !scopes.some((x) => x.app.toLowerCase() === v.name.toLowerCase()) &&
-              !data.temporary.includes("repo:" + v.repo),
+              !data.temporary.includes("repo:" + v.repo) &&
+              !hasFixtureRepository(s.project, repository),
             "Repository or application already exists.",
             409,
           );
@@ -788,7 +718,7 @@ export function views(ctx) {
             v.name,
             "Development",
             {
-              repository: s.project + "/" + v.repo,
+              repository,
               branch: "main",
               runtime: v.template,
               root: "",

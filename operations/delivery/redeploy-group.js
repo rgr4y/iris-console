@@ -1,3 +1,5 @@
+import { artifactPackage, packageIssue } from "./packages.js";
+import { captureReleasePaths } from "./release-paths.js";
 import { createHash } from "node:crypto";
 import { deployedWeb } from "../runtime/web.js";
 import {
@@ -127,6 +129,8 @@ export function redeployGroup(ctx, delivery) {
           "The serving service has no verified artifact.",
           409,
         );
+        const issue = packageIssue(delivery, artifactPackage(source));
+        ensure(!issue, issue, 409);
         return {
           target,
           source,
@@ -212,8 +216,9 @@ export function redeployGroup(ctx, delivery) {
           delivery.releases.unshift({
             commit: source.commit,
             image: source.image,
+            artifactPackage: artifactPackage(source),
             secret: source.secret,
-            path: source.path,
+            ...captureReleasePaths(source.path, delivery.storedPaths, source.path),
             branch: source.branch,
             config: structuredClone(source.config ?? delivery.appliedConfig),
             pipeline: structuredClone(

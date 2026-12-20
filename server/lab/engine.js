@@ -254,9 +254,13 @@ export function createLab() {
       "Invalid simulation result.",
       500,
     );
-    const result = { ...project(output), id: body.id };
+    const { recordFailure, ...publicOutput } = output;
+    const result = { ...project(publicOutput), id: body.id };
     if (op.readOnly) return result;
-    if (["failed", "unknown"].includes(result.status)) {
+    if (
+      result.status === "unknown" ||
+      (result.status === "failed" && recordFailure !== true)
+    ) {
       db.events.unshift({
         id: body.id,
         time: now(),
