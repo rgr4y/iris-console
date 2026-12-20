@@ -1,14 +1,15 @@
 {
   "scope": "ops-data",
-  "task": "43a76953-5dd9-817b-a0d5-e70de75789b2",
+  "task": "43c76953-5dd9-81ef-891c-cabe40046b85",
   "decision": "approved",
   "contributors": [
     "domain-repair",
     "historical-data",
-    "iris-coordinator"
+    "iris-coordinator",
+    "iris-fixture-validation"
   ],
-  "reviewer": "operations-milestone-review",
+  "reviewer": "integrated-access-gate",
   "fresh_context": true,
-  "digest": "68d4a0466f307efd5391fbe0edb8371568a25bbf0213e4e6ef01d95fed83cf17",
-  "evidence": "Independently inspected retained dataset history, snapshot isolation, schema recording, scoped resource selection and time bounds. All 9 data tests passed; digest matched before and after."
+  "digest": "5867cb4dafad362af3289696907643b15bd88696ec0425fcee0b9ed684b84115",
+  "evidence": "Fresh independent integrated fixture review. All 11 data tests passed, including verified grant updates, partial update and revocation preservation, invalid UTC calendar inputs, historical dataset restore and isolated export. Separate HTTP-style fixture confirmed failed revocation preserved access and operator/cross-project revocation was denied."
 }
