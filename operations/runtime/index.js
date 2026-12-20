@@ -59,6 +59,7 @@ function fixture(ctx) {
     workers: [
       {
         id: "background",
+        status: "Ready",
         cpu: 2,
         memory: 4096,
         min: 1,
@@ -68,6 +69,7 @@ function fixture(ctx) {
           {
             id: "horizon",
             kind: "horizon",
+            status: "Ready",
             count: 1,
             concurrency: 4,
             drain: 60,

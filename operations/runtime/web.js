@@ -69,12 +69,74 @@ function configuredWeb(ctx, state, web, key) {
   );
 }
 
+const incompatibleCache =
+  "Use the Statamic PHP 8.4 Process fixture in NotaryDash Development.";
+const unsupportedCacheRuntime = "Use PHP 8.4 for the Statamic fixture.";
+const undeployedCache =
+  "Deploy the full static-cache strategy with exactly one replica.";
+
+function cacheSourceDisabled({ scope, state }) {
+  if (scope.environment !== "Development")
+    return "Use a Development environment.";
+  const source = state.source;
+  const buildRoot = state.delivery?.config?.root ?? "";
+  if (
+    scope.project !== "notarydash" ||
+    source?.repository !== "examples/statamic" ||
+    source.root !== "" ||
+    !["", "."].includes(buildRoot) ||
+    source.runtime !== "PHP 8.4" ||
+    source.mode !== "Process" ||
+    source.framework !== "Statamic"
+  ) {
+    return incompatibleCache;
+  }
+}
+
+function cacheConfigurationDisabled(ctx, state) {
+  const web = deployedWeb(ctx, state);
+  return (
+    cacheSourceDisabled(ctx) ??
+    runningOnly(ctx) ??
+    (configuredWeb(ctx, state, web, "runtime").php === "8.4"
+      ? undefined
+      : unsupportedCacheRuntime)
+  );
+}
+
 export function captureWeb(ctx, state) {
   const serving = deployedWeb(ctx, state);
-  return structuredClone(
+  const snapshot = structuredClone(
     Object.fromEntries(
-      configurationKeys.map((key) => [key, configuredWeb(ctx, state, serving, key)]),
+      configurationKeys.map((key) => [
+        key,
+        configuredWeb(ctx, state, serving, key),
+      ]),
     ),
+  );
+  if (!cacheSourceDisabled(ctx) && snapshot.runtime.php === "8.4") {
+    snapshot.statamicFixture = true;
+  }
+  return snapshot;
+}
+
+function servesStatamicFixture(ctx, web) {
+  const releases = ctx.state.delivery?.releases ?? [];
+  let release = releases.find((item) => item.revision === ctx.scope.revision);
+  if (release?.status !== "Deployed") return false;
+  const seen = new Set();
+  while (
+    release?.artifactPromotion ||
+    release?.trigger === "Saved redeploy group"
+  ) {
+    if (seen.has(release.revision)) return false;
+    seen.add(release.revision);
+    const origin = release.origin;
+    release = releases.find((item) => item.revision === origin);
+  }
+  return (
+    web.statamicFixture === true &&
+    release?.webSnapshot?.statamicFixture === true
   );
 }
 
@@ -445,19 +507,26 @@ export function webView(ctx, state) {
       ],
       (v) => {
         requireRunning(ctx);
-        ensure(
-          scope.environment === "Development",
-          "Use a Development environment for this cache test.",
-          403,
+        const sourceDisabled = cacheSourceDisabled(ctx);
+        ensure(!sourceDisabled, sourceDisabled, 403);
+        const configurationDisabled = cacheConfigurationDisabled(ctx, state);
+        ensure(!configurationDisabled, configurationDisabled, 409);
+        const stagedCapacity = configuredWeb(
+          ctx,
+          state,
+          deployedWeb(ctx, state),
+          "capacity",
         );
         const webOverrides = state.overrides.some(
           (item) =>
             item.target === "web" &&
-            (item.kind === "weekly" || item.end > Date.now()),
+            (item.kind === "weekly" || item.end > state.clock),
         );
         ensure(
           v.strategy !== "full" ||
-            (capacity.min === 1 && capacity.max === 1 && !webOverrides),
+            (stagedCapacity.min === 1 &&
+              stagedCapacity.max === 1 &&
+              !webOverrides),
           "Use exactly one web replica and remove web capacity overrides before enabling full static caching.",
           409,
         );
@@ -471,13 +540,10 @@ export function webView(ctx, state) {
       },
       {
         roles: admin,
-        disabled:
-          scope.environment === "Development"
-            ? runningOnly(ctx)
-            : "Use a Development environment.",
+        disabled: cacheConfigurationDisabled(ctx, state),
       },
     ),
-    ...cacheActions(ctx, state, web),
+    ...cacheActions(ctx, state),
   ];
   const cache = state.web.cacheRun;
   return {
@@ -577,20 +643,35 @@ export function webView(ctx, state) {
   };
 }
 
-function cacheActions(ctx, state, web) {
+function cacheActions(ctx, state) {
   const { scope } = ctx;
-  const ready =
-    web.cache.strategy === "full" &&
-    web.capacity.min === 1 &&
-    web.capacity.max === 1;
+  const readiness = () => {
+    const web = deployedWeb(ctx, state);
+    if (
+      web.cache.strategy !== "full" ||
+      web.capacity.min !== 1 ||
+      web.capacity.max !== 1
+    ) {
+      return undeployedCache;
+    }
+    if (web.runtime.php !== "8.4") return unsupportedCacheRuntime;
+    if (!(ctx.state.traffic[scope.revision] > 0)) {
+      return "Route traffic to the deployed Statamic release before sampling.";
+    }
+    if (!servesStatamicFixture(ctx, web)) {
+      return "Deploy a release built from the Statamic PHP 8.4 Process fixture.";
+    }
+  };
   const disabled =
+    cacheConfigurationDisabled(ctx, state) ??
     executionDisabled(ctx) ??
-    (ready
-      ? undefined
-      : "Deploy the full static-cache strategy with exactly one replica.");
+    readiness();
   const getCache = () => {
+    const sourceDisabled = cacheSourceDisabled(ctx);
+    ensure(!sourceDisabled, sourceDisabled, 403);
     requireDeployment(ctx);
-    ensure(ready, "Deploy full static caching with one replica.", 409);
+    const reason = cacheConfigurationDisabled(ctx, state) ?? readiness();
+    ensure(!reason, reason, 409);
     const previous = state.web.cacheRun;
     if (previous?.revision === scope.revision) return previous;
     return (state.web.cacheRun = {

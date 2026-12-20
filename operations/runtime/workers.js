@@ -127,6 +127,7 @@ export function workerView(ctx, state) {
         const process = {
           id: v.process,
           kind: v.process,
+          status: "Submitted",
           count: 1,
           concurrency: 4,
           drain: 60,
@@ -196,6 +197,7 @@ export function workerView(ctx, state) {
             { status: "pending", facts: { Resource: resource } },
           );
         worker.status = "Ready";
+        worker.processes[0].status = "Ready";
         return result(
           "Worker pool ready",
           `${worker.processes[0].id} is ready. Review scheduler placement before moving scheduled work.`,
@@ -287,7 +289,11 @@ export function workerView(ctx, state) {
         select(
           "queue",
           "Managed queue",
-          choices(state.queues.filter((q) => q.status !== "Submitted")),
+          choices(
+            state.queues.filter(
+              (q) => q.status !== "Submitted" || q.type === "FIFO",
+            ),
+          ),
           "default",
           { when: { key: "kind", value: "queue" } },
         ),
@@ -337,15 +343,20 @@ export function workerView(ctx, state) {
         const process = {
           id: v.name,
           kind: v.kind,
+          status: "Ready",
           count: v.count,
           drain: v.drain,
           restarts: 0,
         };
         if (v.kind === "queue") {
           find(
-            state.queues.filter((q) => q.status !== "Submitted"),
+            state.queues.filter(
+              (q) =>
+                q.status !== "Submitted" ||
+                (q.type === "FIFO" && q.target === worker.id),
+            ),
             v.queue,
-            "active managed queue",
+            "managed queue available to this pool",
           );
           integer(v.backoff, 0, 600, "Backoff");
           integer(v.sleep, 0, 60, "Sleep");
@@ -418,6 +429,7 @@ export function workerView(ctx, state) {
           target(ctx, "workerPools", worker.id),
         );
         if (failure) return failure;
+        process.status = "Ready";
         process.restarts++;
         process.lastLog = `Restart ${process.restarts}: graceful drain completed, ${process.count} process slots ready.`;
         return result("Background process restarted", process.lastLog, {
@@ -452,11 +464,9 @@ export function workerView(ctx, state) {
             },
             {
               status:
-                worker.status === "Submitted"
-                  ? "Submitted"
-                  : isRunning(ctx)
-                    ? "Ready"
-                    : "Suspended",
+                worker.status === "Submitted" || isRunning(ctx)
+                  ? worker.status
+                  : "Suspended",
               details: {
                 resource: target(ctx, "workerPools", worker.id),
                 lastDrain: worker.lastDrain,
@@ -516,6 +526,7 @@ export function workerView(ctx, state) {
                 Slots: String(process.count),
               },
               {
+                status: isRunning(ctx) ? process.status : "Suspended",
                 details: process,
                 links: [
                   launch("Inspect process", "runtime-worker-process-history", {

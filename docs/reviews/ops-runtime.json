@@ -1,14 +1,17 @@
 {
   "scope": "ops-runtime",
-  "task": "43a76953-5dd9-81fb-a38b-d82192d7e5e0",
+  "task": "43a76953-5dd9-81f8-b2e9-e7efbb5d0324",
   "decision": "approved",
   "contributors": [
+    "clock-runtime",
     "domain-repair",
+    "fifo-fix",
     "iris-coordinator",
-    "runtime-ops"
+    "runtime-ops",
+    "runtime-workload"
   ],
-  "reviewer": "fresh-runtime-workspace",
+  "reviewer": "statamic-gate",
   "fresh_context": true,
-  "digest": "c38e9462d4ff46b42d3c387cf2e6d1fd32a47af7e76ed08eafaa48f99620b9bc",
-  "evidence": "Independent scoped review: 27 Node tests and Prettier pass; verified zero-request retirement guard, source detection, and interrupted queue retry behavior in mock fixtures."
+  "digest": "59946987befd0e038e0c671e713e1447a6e01ce1b83ab4cc0255ce837b5eb987",
+  "evidence": "Independent BUG-026 review: 36 runtime tests passed. Independent import/action probe exercised the Statamic PHP 8.4 Process fixture, disabled and rejected static HTML and non-Statamic actions, verified full caching only after deployment, confirmed serving snapshot, form and MISS/HIT responses, and rejected stale sample/publish after staged PHP and deployed cache changes. Scope digest unchanged."
 }

@@ -95,11 +95,20 @@ export function scheduleView(ctx, state) {
       baseline: queue,
     })),
   ];
-  const schedulerEligible = (owner) => {
-    if (owner.target === "web") return web.capacity.min >= 1 || owner.wake;
+  const schedulerEligible = (owner, instant) => {
     if (owner.target === "off") return false;
-    const worker = workers.find((w) => w.id === owner.target);
-    return !!worker && !worker.sleep && worker.min >= 1;
+    const isWeb = owner.target === "web";
+    if (isWeb && owner.wake) return true;
+    const compute = targets.find((target) =>
+      target.id === (isWeb ? "web" : "worker/" + owner.target),
+    );
+    if (!compute || compute.baseline.sleep) return false;
+
+    // Placement must stay suitable after temporary capacity returns to baseline.
+    const winner = instant === undefined
+      ? undefined
+      : capacityWinner(overrides, compute.id, instant);
+    return (winner ?? compute.baseline).min >= 1;
   };
   const framework = scheduler.history ?? [];
   const allRuns = () => [
@@ -284,7 +293,7 @@ export function scheduleView(ctx, state) {
       () =>
         inspect(
           "Scheduler eligibility reviewed",
-          schedulerEligible(current)
+          schedulerEligible(current, clock)
             ? "The deployed owner can receive a scheduled tick."
             : "The deployed owner cannot receive a scheduled tick with its current sleep policy.",
           {
@@ -295,7 +304,7 @@ export function scheduleView(ctx, state) {
                 ? "Environment suspended"
                 : !hasDeployment(ctx)
                   ? "Awaiting first deployment"
-                  : schedulerEligible(current)
+                  : schedulerEligible(current, clock)
                     ? "Eligible"
                     : "Unavailable",
               "Staged owner": pending?.target ?? "No staged change",
@@ -530,7 +539,7 @@ export function scheduleView(ctx, state) {
               due,
               "Laravel scheduler tick",
               (scheduler.history ??= []),
-              schedulerEligible(current),
+              schedulerEligible(current, due),
             );
             due = nextDaily(due, "03:00", "UTC");
           }

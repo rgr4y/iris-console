@@ -439,6 +439,85 @@ test("managed queue provisioning preserves type and receiver and surfaces empty 
   assert.equal(queue.type, "FIFO");
 });
 
+test("FIFO queue submission rejects a ready relay-only pool even when another pool consumes queues", () => {
+  const ctx = sample();
+  run(ctx, "worker-create", { name: "event-relay", process: "events" });
+  run(ctx, "worker-reconcile", { worker: "event-relay" });
+  assert.throws(
+    () =>
+      run(ctx, "queue-create", {
+        name: "ordered-events",
+        type: "FIFO",
+        worker: "event-relay",
+      }),
+    /ready FIFO consumer/,
+  );
+  assert.equal(rowBy(view(ctx, "runtime-queues"), "ordered-events"), undefined);
+  assert.equal(
+    run(ctx, "queue-create", { name: "regular-events", worker: "event-relay" })
+      .status,
+    "pending",
+  );
+});
+
+test("FIFO reconciliation checks live consumer state and recovery preserves backlog", () => {
+  const ctx = sample();
+  run(ctx, "worker-create", { name: "queue-receiver", process: "queue" });
+  run(ctx, "worker-reconcile", { worker: "queue-receiver" });
+  run(ctx, "queue-create", {
+    name: "ordered-events",
+    type: "FIFO",
+    worker: "queue-receiver",
+  });
+  const { queues, workers } = ctx.state.runtime;
+  const queue = queues.find((item) => item.id === "ordered-events");
+  const pool = workers.find((item) => item.id === "queue-receiver");
+  queue.waiting = 7;
+  const reconcile = () => run(ctx, "queue-reconcile", { queue: queue.id });
+  assert.throws(reconcile, /ready FIFO consumer/);
+  run(ctx, "worker-add-process", {
+    worker: pool.id,
+    name: "ordered-consumer",
+    kind: "queue",
+    queue: queue.id,
+  });
+  const consumer = pool.processes.at(-1);
+  for (const status of ["Stopped", "Unknown", undefined]) {
+    consumer.status = status;
+    assert.throws(reconcile, /ready FIFO consumer/);
+  }
+  consumer.status = "Ready";
+  pool.status = "Stopped";
+  assert.throws(reconcile, /ready FIFO consumer/);
+  pool.status = "Ready";
+  pool.processes.pop();
+  assert.throws(reconcile, /ready FIFO consumer/);
+  assert.equal(queue.status, "Submitted");
+  assert.equal(queue.waiting, 7);
+
+  pool.processes.push(consumer);
+  assert.equal(reconcile().facts.Waiting, "7");
+  assert.equal(queue.status, "Ready");
+  assert.equal(queue.waiting, 7);
+  consumer.status = "Stopped";
+  assert.equal(
+    rowBy(view(ctx, "runtime-queues"), queue.id).status,
+    "Receiver unavailable",
+  );
+  run(ctx, "queue-pause", { queue: queue.id });
+  assert.throws(
+    () => run(ctx, "queue-resume", { queue: queue.id }),
+    /ready FIFO consumer/,
+  );
+  run(ctx, "worker-restart", { process: `${pool.id}/${consumer.id}` });
+  run(ctx, "queue-resume", { queue: queue.id });
+  assert.equal(queue.waiting, 7);
+  assert.equal(
+    rowBy(view(ctx, "runtime-queues"), queue.id).status,
+    "Processing",
+  );
+});
+
 test("pause and purge are separate, exact queue confirmation preserves in-flight jobs", () => {
   const ctx = sample();
   view(ctx, "runtime-queues");
@@ -770,8 +849,113 @@ test("local scheduler clock handles missing and repeated DST times deterministic
   );
 });
 
-test("Statamic full cache enforces single replica and verifies cache hits, dynamic requests, invalidation and redeploy", () => {
+const statamicSource = {
+  repository: "examples/statamic",
+  root: "",
+  runtime: "PHP 8.4",
+  mode: "Process",
+  framework: "Statamic",
+};
+
+function statamicContext() {
   const ctx = anchored();
+  ctx.state.source = { ...statamicSource };
+  return ctx;
+}
+
+function deployStatamic(ctx, revision) {
+  const webSnapshot = captureWeb(ctx, ctx.state.runtime);
+  deploy(ctx, revision);
+  (ctx.state.delivery ??= { releases: [] }).releases.push({
+    revision,
+    webSnapshot,
+    status: "Deployed",
+  });
+}
+
+test("Statamic cache actions reject incompatible scoped sources", () => {
+  const examples = [
+    ["nd-dev", undefined],
+    [
+      "nd-dev",
+      { repository: "examples/plain-html", mode: "Static", runtime: "HTML" },
+    ],
+    [
+      "nd-dev",
+      { ...statamicSource, repository: "notarydash/web", framework: "Laravel" },
+    ],
+    ["nd-dev", { ...statamicSource, repository: "examples/other" }],
+    ["nd-dev", { ...statamicSource, root: "another-app" }],
+    ["nd-dev", { ...statamicSource, runtime: "PHP 8.3" }],
+    ["ac-dev", statamicSource],
+  ];
+  for (const [scope, source] of examples) {
+    const ctx = sample("admin", scope);
+    ctx.state.source = source;
+    for (const name of ["cache-strategy", "cache-request", "cache-publish"]) {
+      assert.match(operation(ctx, name).disabled, /Statamic.*fixture/);
+    }
+  }
+});
+
+test("Statamic cache actions recheck changed sources and serving configuration", () => {
+  const ctx = statamicContext();
+  run(ctx, "web-capacity", { min: 1, max: 1 });
+  const configure = operation(ctx, "cache-strategy");
+  ctx.state.source = {
+    repository: "examples/plain-html",
+    mode: "Static",
+    runtime: "HTML",
+  };
+  assert.throws(() => configure.run({ strategy: "full" }), /Statamic.*fixture/);
+  ctx.state.source = { ...statamicSource };
+  run(ctx, "cache-strategy", { strategy: "full" });
+  assert.match(operation(ctx, "cache-request").disabled, /Deploy the full/);
+  deployStatamic(ctx, "statamic-first");
+  const request = operation(ctx, "cache-request");
+  const publish = operation(ctx, "cache-publish");
+  assert.equal(request.disabled, undefined);
+  run(ctx, "web-settings", { php: "8.3" });
+  assert.match(operation(ctx, "cache-strategy").disabled, /Use PHP 8.4/);
+  assert.throws(() => request.run({ request: "form" }), /Use PHP 8.4/);
+  run(ctx, "web-settings", { php: "8.4" });
+  ctx.state.delivery.config = { root: "another-app" };
+  assert.throws(() => request.run({ request: "form" }), /Statamic.*fixture/);
+  ctx.state.delivery.config.root = ".";
+  ctx.state.source = { ...statamicSource, mode: "Static" };
+  assert.throws(() => request.run({ request: "form" }), /Statamic.*fixture/);
+  assert.throws(() => publish.run({}), /Statamic.*fixture/);
+  ctx.state.source = { ...statamicSource };
+  run(ctx, "cache-strategy", { strategy: "dynamic" });
+  deployStatamic(ctx, "statamic-dynamic");
+  assert.throws(() => request.run({ request: "form" }), /Deploy the full/);
+  assert.equal(ctx.state.runtime.web.cacheRun, undefined);
+});
+
+test("Statamic cache samples require verified serving workload and traffic", () => {
+  const ctx = statamicContext();
+  run(ctx, "web-capacity", { min: 1, max: 1 });
+  run(ctx, "cache-strategy", { strategy: "full" });
+  deployStatamic(ctx, "statamic-live");
+  const request = operation(ctx, "cache-request");
+  ctx.state.traffic = {};
+  assert.throws(() => request.run({ request: "form" }), /Route traffic/);
+  ctx.state.traffic = { "statamic-live": 100 };
+  const release = ctx.state.delivery.releases[0];
+  Object.assign(release, { origin: "unverified", artifactPromotion: true });
+  assert.match(
+    operation(ctx, "cache-request").disabled,
+    /Deploy a release built from/,
+  );
+  assert.throws(
+    () => request.run({ request: "form" }),
+    /Deploy a release built from/,
+  );
+  assert.equal(ctx.state.runtime.web.cacheRun, undefined);
+});
+
+test("Statamic full cache enforces single replica and verifies cache hits, dynamic requests, invalidation and redeploy", () => {
+  const ctx = statamicContext();
   assert.throws(
     () => run(ctx, "cache-strategy", { strategy: "full" }),
     /exactly one web replica/,
@@ -782,7 +966,7 @@ test("Statamic full cache enforces single replica and verifies cache hits, dynam
     () => run(ctx, "web-capacity", { min: 1, max: 2 }),
     /requires exactly one/,
   );
-  deploy(ctx, "cache-release-1");
+  deployStatamic(ctx, "cache-release-1");
   assert.equal(deployedWeb(ctx, ctx.state.runtime).cache.strategy, "full");
   assert.equal(
     run(ctx, "cache-request", { request: "form" }).title,
@@ -798,7 +982,7 @@ test("Statamic full cache enforces single replica and verifies cache hits, dynam
   const fresh = run(ctx, "cache-request");
   assert.equal(fresh.facts["Content version"], "2");
   assert.equal(fresh.facts["Cache result"], "MISS");
-  deploy(ctx, "cache-release-2");
+  deployStatamic(ctx, "cache-release-2");
   assert.equal(run(ctx, "cache-request").facts["Cache result"], "MISS");
   assert.throws(
     () =>
@@ -835,3 +1019,111 @@ test("new stages have no synthetic execution history before their first deployme
   assert.equal(view(ctx, "workloads").status, "Running");
   assert.equal(run(ctx, "command-run").status, "pending");
 });
+
+for (const kind of ["once", "weekly"]) {
+  for (const owner of ["web", "background"]) {
+    test(`framework ${owner} scheduler uses the ${kind} override at each tick`, () => {
+      const ctx = anchored();
+      if (owner === "background") {
+        run(ctx, "worker-configure", { worker: owner, sleep: true });
+      }
+      run(ctx, "capacity-create", {
+        name: "scale-down",
+        target: owner === "web" ? "web" : "worker/background",
+        kind,
+        date: "2027-01-05",
+        time: "02:00",
+        timezone: "UTC",
+        duration: 120,
+        min: 0,
+        max: 1,
+      });
+      if (owner === "background") {
+        run(ctx, "worker-configure", { worker: owner, sleep: false });
+      }
+      run(ctx, "scheduler-placement", { owner, wake: false });
+      deploy(ctx, "framework-scheduler");
+
+      const advance = (date, time) =>
+        run(ctx, "schedule-clock", { date, time, timezone: "UTC" });
+      const eligibility = () =>
+        run(ctx, "scheduler-eligibility").facts["Effective eligibility"];
+      const history = () => ctx.state.runtime.scheduler.history[0];
+      assert.equal(eligibility(), "Eligible");
+      advance("2027-01-04", "04:00");
+      assert.equal(history().status, "Running");
+      run(ctx, "schedule-run-reconcile", { run: history().id });
+
+      advance("2027-01-05", "02:00");
+      assert.equal(eligibility(), "Unavailable");
+      advance("2027-01-05", "04:00");
+      assert.equal(history().status, "Missed");
+      assert.equal(history().reason, "Compute could not wake");
+      assert.equal(eligibility(), "Eligible");
+      advance("2027-01-06", "04:00");
+      assert.equal(history().status, "Running");
+
+      if (kind === "weekly") {
+        advance("2027-01-12", "04:00");
+        assert.equal(history().status, "Missed");
+        assert.equal(eligibility(), "Eligible");
+      }
+    });
+  }
+}
+
+test("periodic wake still runs a web tick when the effective minimum is zero", () => {
+  const ctx = anchored();
+  run(ctx, "scheduler-placement", { owner: "web", wake: true });
+  deploy(ctx, "web-periodic-wake");
+  run(ctx, "capacity-create", {
+    name: "web-scale-down",
+    target: "web",
+    date: "2027-01-04",
+    time: "02:00",
+    timezone: "UTC",
+    duration: 120,
+    min: 0,
+    max: 1,
+  });
+  run(ctx, "schedule-clock", {
+    date: "2027-01-04",
+    time: "03:00",
+    timezone: "UTC",
+  });
+  const { facts } = run(ctx, "scheduler-eligibility");
+  assert.equal(facts["Web periodic wake"], "Enabled");
+  assert.equal(facts["Effective eligibility"], "Eligible");
+  assert.equal(ctx.state.runtime.scheduler.history[0].status, "Running");
+});
+
+for (const kind of ["once", "weekly"]) {
+  test(`Statamic cache staging observes the sandbox clock for a ${kind} override`, () => {
+    const ctx = statamicContext();
+    ctx.state.runtime.clock = Date.parse("2099-01-04T00:00:00Z");
+    run(ctx, "web-capacity", { min: 1, max: 1 });
+    run(ctx, "capacity-create", {
+      name: "cache-scale-up",
+      target: "web",
+      kind,
+      date: "2099-01-04",
+      time: "02:00",
+      timezone: "UTC",
+      duration: 120,
+      min: 2,
+      max: 4,
+    });
+    const configure = () => run(ctx, "cache-strategy", { strategy: "full" });
+    const advance = (time) =>
+      run(ctx, "schedule-clock", { date: "2099-01-04", time, timezone: "UTC" });
+    assert.throws(configure, /remove web capacity overrides/);
+    advance("02:00");
+    assert.throws(configure, /remove web capacity overrides/);
+    advance("04:00");
+    if (kind === "weekly") {
+      assert.throws(configure, /remove web capacity overrides/);
+      run(ctx, "capacity-remove", { override: "cache-scale-up" });
+    }
+    assert.equal(configure().title, "Configuration staged");
+  });
+}

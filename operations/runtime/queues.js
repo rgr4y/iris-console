@@ -79,6 +79,27 @@ export function suspendQueues(queues, stoppedAt) {
   }
 }
 
+const processReady = (status) => status === "Ready" || status === "Running";
+
+function hasFifoReceiver(pool, queueName) {
+  return (
+    processReady(pool?.status) &&
+    pool.processes.some(
+      (process) =>
+        processReady(process.status) &&
+        process.count > 0 &&
+        (process.kind === "horizon" ||
+          (process.kind === "queue" &&
+            process.connection === "Managed queue" &&
+            (!queueName || process.queue === queueName))),
+    )
+  );
+}
+
+function receiverRecovery(pool, queueName) {
+  return `Start a ready FIFO consumer in ${pool}. Restore that pool or add a Laravel queue worker bound to ${queueName}. Keep the existing queue and its waiting messages.`;
+}
+
 export function queueView(ctx, state) {
   const { queues } = state;
   const active = queues.filter((q) => q.status !== "Submitted");
@@ -97,6 +118,11 @@ export function queueView(ctx, state) {
   };
   const resource = (q) => target(ctx, "managedQueues", q);
   const off = runningOnly(ctx);
+  const receiver = (id) => state.workers.find((pool) => pool.id === id);
+  const canRoute = (queue) =>
+    queue.type !== "FIFO" || hasFifoReceiver(receiver(queue.target), queue.id);
+  const requireReceiver = (queue) =>
+    ensure(canRoute(queue), receiverRecovery(queue.target, queue.id), 409);
 
   const actions = [
     action(
@@ -131,11 +157,19 @@ export function queueView(ctx, state) {
           409,
         );
         const config = queueConfig(v);
-        find(
-          state.workers.filter((w) => w.status !== "Submitted"),
-          v.worker,
-          "ready receiving worker pool",
-        );
+        if (v.type === "FIFO") {
+          ensure(
+            hasFifoReceiver(receiver(v.worker)),
+            receiverRecovery(v.worker, v.name),
+            409,
+          );
+        } else {
+          find(
+            state.workers.filter((w) => w.status !== "Submitted"),
+            v.worker,
+            "ready receiving worker pool",
+          );
+        }
         const failure = checkedOutcome(v.outcome, resource(v.name));
         if (failure) return failure;
         queues.push({
@@ -182,19 +216,22 @@ export function queueView(ctx, state) {
         const queue = find(submitted, v.queue, "submitted managed queue");
         const failure = checkedOutcome(v.outcome, resource(queue.id));
         if (failure) return failure;
-        find(
-          state.workers.filter((w) => w.status !== "Submitted"),
-          queue.target,
-          "ready receiving worker pool",
-        );
+        requireReceiver(queue);
+        if (queue.type !== "FIFO") {
+          find(
+            state.workers.filter((w) => w.status !== "Submitted"),
+            queue.target,
+            "ready receiving worker pool",
+          );
+        }
         queue.status = "Ready";
         return result(
           "Managed queue ready",
-          `${queue.type} messages will be routed to ${queue.target}. The new queue is empty.`,
+          `${queue.type} messages will be routed to ${queue.target}. ${queue.waiting === 0 ? "The new queue is empty." : `Waiting messages: ${queue.waiting}.`}`,
           {
             facts: {
               Queue: resource(queue.id),
-              Waiting: "0",
+              Waiting: String(queue.waiting),
               Receiver: queue.target,
             },
           },
@@ -264,6 +301,7 @@ export function queueView(ctx, state) {
           );
           const failure = checkedOutcome(v.outcome, resource(queue.id));
           if (failure) return failure;
+          if (!pause) requireReceiver(queue);
           queue.paused = pause;
           return result(
             pause ? "Queue intake paused" : "Queue intake resumed",
@@ -317,7 +355,7 @@ export function queueView(ctx, state) {
           {
             facts: {
               Queue: resource(queue.id),
-              Waiting: "0",
+              Waiting: String(queue.waiting),
               "In flight": String(queue.active),
             },
           },
@@ -393,6 +431,7 @@ export function queueView(ctx, state) {
       (v) => {
         requireRunning(ctx);
         const [queue, job] = getJob(v.job);
+        requireReceiver(queue);
         ensure(
           !queue.paused,
           "Resume queue intake before retrying a job.",
@@ -554,12 +593,17 @@ export function queueView(ctx, state) {
                   ? "Submitted"
                   : !isRunning(ctx)
                     ? "Suspended"
-                    : q.paused
-                      ? "Paused"
-                      : loadState(q),
+                    : !canRoute(q)
+                      ? "Receiver unavailable"
+                      : q.paused
+                        ? "Paused"
+                        : loadState(q),
               details: {
                 resource: resource(q.id),
                 receiver: q.target,
+                ...(!canRoute(q) && {
+                  receiverRecovery: receiverRecovery(q.target, q.id),
+                }),
                 autoscaling: `${q.min}–${q.max}`,
                 completed: q.completed,
                 memoryMiB: q.memory,
