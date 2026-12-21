@@ -181,6 +181,9 @@ importers:
       '@codemirror/view':
         specifier: ^6.44.3
         version: 6.44.3
+      '@fontsource-variable/google-sans-flex':
+        specifier: 5.3.5
+        version: 5.3.5
       '@fontsource/jetbrains-mono':
         specifier: ^5.3.1
         version: 5.3.1
@@ -613,6 +616,9 @@ packages:
     resolution: {integrity: sha512-043dyEKD9TDSfz080YH2vobubgg+NIo/9Fw4RAl7sEMpD8Am1DNrrSTl/GpMBjyGHoD/FbJY2QLawY+HSQsEIA==}
     peerDependencies:
       vue: '>=3.3.0'
+
+  '@fontsource-variable/google-sans-flex@5.3.5':
+    resolution: {integrity: sha512-M+OUgwQEUT/v24G9hBqaBH0VmGjCiKZA7ecv3lMoaVXf4QXk7fjoIPmkIdWyascy/mGNCGeyAm7zqoPdzcxPIg==}
 
   '@fontsource/jetbrains-mono@5.3.1':
     resolution: {integrity: sha512-3OfoLKmS/+uhTMWUhJRlrzkw/1L0fFQ76nMa6KEa4XooF2vI1h8kFIf2G7LOt9GMiYnXWHBfFKwDjrpjqy/5bQ==}
@@ -4783,6 +4789,8 @@ snapshots:
       '@floating-ui/dom': 1.8.0
       '@floating-ui/utils': 0.2.12
       vue: 3.5.47(typescript@5.9.3)
+
+  '@fontsource-variable/google-sans-flex@5.3.5': {}
 
   '@fontsource/jetbrains-mono@5.3.1': {}
 

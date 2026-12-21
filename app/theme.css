@@ -1,6 +1,4 @@
-@import "@fontsource/manrope/latin-400.css";
-@import "@fontsource/manrope/latin-500.css";
-@import "@fontsource/manrope/latin-600.css";
+@import "@fontsource-variable/google-sans-flex/index.css";
 body {
   font-size: 14px;
 }
@@ -128,4 +126,29 @@ html[data-motion="reduce"] {
       transparent 54%
     ),
     var(--ui-bg);
+}
+
+/* Keep the placeholder static until the motion preference is resolved. */
+.iris-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+html[data-motion="standard"] .iris-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 25%,
+    color-mix(in srgb, var(--ui-primary) 8%, transparent) 42%,
+    rgb(255 255 255 / 40%) 50%,
+    color-mix(in srgb, var(--ui-primary) 8%, transparent) 58%,
+    transparent 75%);
+  animation: iris-shimmer 1.65s ease-in-out infinite;
+}
+.dark .iris-shimmer::after {
+  opacity: 0.32;
+}
+@keyframes iris-shimmer {
+  from { transform: translateX(-100%); }
+  85%, to { transform: translateX(100%); }
 }

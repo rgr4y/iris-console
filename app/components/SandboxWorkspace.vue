@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { resourceForm } from "~/utils/resourceForm";
 import type { Resource } from "~~/shared/console";
 import { useEventListener, useMediaQuery } from "@vueuse/core";
 import type {
@@ -30,6 +31,18 @@ const roleOptions = computed(() => [
 function updateRoles(data: Context) {
   memberRoles.value = data.roles.filter((r) => r.value.startsWith("member-"));
 }
+const roleHelp = computed(() => {
+  const hints: Record<string, string> = {
+    viewer: "Check Development without managing resources.",
+    operator: "Manage existing services, deployments and jobs.",
+    admin: "Manage the simulated workspace, members and settings.",
+    finance: "Review spending and billing.",
+  };
+  if (!role.value) return "Choose Viewer for a first look at Development.";
+  return (
+    hints[role.value] ?? "Access follows this member’s assigned permissions."
+  );
+});
 const trustedLinks = new Set([
   "https://cloud.google.com/run/pricing",
   "https://cloud.google.com/products/calculator",
@@ -46,9 +59,13 @@ function trustedHref(link: Link) {
 const scope = ref("");
 const context = ref<Context | null>(null);
 const snapshot = ref<Snapshot | null>(null);
-const stagedDeployment = computed(
-  () => snapshot.value?.stagedDeployment,
-);
+const stagedDeployment = computed(() => snapshot.value?.stagedDeployment);
+const scopeHeading = useTemplateRef("scopeHeading");
+const scopeTone = computed(() => {
+  const state = snapshot.value?.scope.status;
+  if (state === "Running" || state === "Ready") return "success";
+  return state === "Stopped" ? "warning" : "neutral";
+});
 const viewId = ref("applications");
 const computeType = ref("All types");
 const computeState = ref("All states");
@@ -56,17 +73,44 @@ watch([scope, viewId], () => {
   computeType.value = "All types";
   computeState.value = "All states";
 });
-const computeRows = computed(() => view.value?.sections.flatMap(section => section.rows) ?? []);
-const computeTypes = computed(() => ["All types", ...new Set(computeRows.value.map(row => String(row.cells.Type)).filter(Boolean))]);
-const computeStates = computed(() => ["All states", ...new Set(computeRows.value.map(row => row.status || "").filter(Boolean))]);
+const computeRows = computed(
+  () => view.value?.sections.flatMap((section) => section.rows) ?? [],
+);
+const computeTypes = computed(() => [
+  "All types",
+  ...new Set(
+    computeRows.value.map((row) => String(row.cells.Type)).filter(Boolean),
+  ),
+]);
+const computeStates = computed(() => [
+  "All states",
+  ...new Set(computeRows.value.map((row) => row.status || "").filter(Boolean)),
+]);
 const visibleSections = computed(() => {
   if (!view.value) return [];
+  if (view.value.id === "applications")
+    return view.value.sections.filter(
+      (section) => section.title === "Environments",
+    );
+  if (view.value.id === "deployments") {
+    const sections = view.value.sections;
+    const releases = sections.find(
+      (section) => section.title === "Active and history",
+    );
+    return releases
+      ? [releases, ...sections.filter((section) => section !== releases)]
+      : sections;
+  }
   if (view.value.id !== "compute") return view.value.sections;
-  return view.value.sections.map(section => ({
+  return view.value.sections.map((section) => ({
     ...section,
-    rows: section.rows.filter(row =>
-      (computeType.value === "All types" || row.cells.Type === computeType.value) &&
-      (computeState.value === "All states" || row.status === computeState.value)),
+    rows: section.rows.filter(
+      (row) =>
+        (computeType.value === "All types" ||
+          row.cells.Type === computeType.value) &&
+        (computeState.value === "All states" ||
+          row.status === computeState.value),
+    ),
     empty: "No workloads match these filters.",
   }));
 });
@@ -147,7 +191,15 @@ function onPaletteKeydown(event: KeyboardEvent) {
   }
 }
 const pickerOpen = ref(true);
-const detail = ref<Record<string, unknown> | null>(null);
+const filtersOpen = ref(false);
+const filtersActive = computed(() =>
+  Boolean(search.value || organization.value || sort.value !== "name"),
+);
+function clearFilters() {
+  search.value = "";
+  organization.value = "";
+  sort.value = "name";
+}
 let generation = 0;
 const wide = useMediaQuery("(min-width: 1024px)");
 const destinationItems = computed(() =>
@@ -165,7 +217,10 @@ function resetSelection() {
   action.value = null;
   draft.value = null;
   outcome.value = null;
-  detail.value = null;
+  pickerOpen.value = true;
+  palette.value = false;
+  paletteQuery.value = "";
+  expandedGroups.value = [];
   search.value = "";
   sort.value = "name";
 }
@@ -183,6 +238,34 @@ async function refreshSnapshot() {
 const view = computed(() =>
   snapshot.value?.views.find((v) => v.id === viewId.value),
 );
+const viewHeading = useTemplateRef("viewHeading");
+// Following a card near the bottom of the stack replaces its opener.
+// Keep the environment and the new screen together in view.
+watch(
+  () => view.value?.id,
+  (to, from) => {
+    if (!to || !from || action.value) return;
+    window.scrollTo({ top: 0, behavior: "instant" });
+    viewHeading.value?.focus({ preventScroll: true });
+  },
+  { flush: "post" },
+);
+// The scope header and its details already show these exact values.
+const facts = computed(() => {
+  const current = snapshot.value?.scope;
+  if (!current || !view.value?.facts) return [];
+  const context: Record<string, string> = {
+    Project: current.project,
+    Region: current.region,
+    Environment: current.environment,
+    Resource: current.resource,
+    Service: current.resource,
+    Status: current.status,
+  };
+  return Object.entries(view.value.facts).filter(
+    ([key, value]) => context[key] !== value,
+  );
+});
 const organizations = computed(() =>
   [...new Set((context.value?.scopes || []).map((s) => s.organization))].map(
     (v) => ({ label: v, value: v }),
@@ -212,6 +295,7 @@ const groups = computed(() =>
         .value!.views.filter((v) => v.group === group)
         .map((v) => ({
           label: v.title,
+          active: viewId.value === v.id,
           description: `${snapshot.value!.scope.project} · ${snapshot.value!.scope.region} · ${snapshot.value!.scope.environment}`,
           onSelect: () => {
             viewId.value = v.id;
@@ -233,36 +317,36 @@ watch(
   },
   { immediate: true },
 );
-const directActions = computed(() => {
-  const actions = view.value?.actions.filter((a) => !a.rowOnly) || [];
-  return actions.filter(
-    (a, i) =>
-      i < 2 || ["Deploy", "Adopt service", "Inspect release"].includes(a.label),
-  );
-});
-const moreActions = computed(() =>
-  (view.value?.actions || [])
-    .filter((a) => !a.rowOnly && !directActions.value.includes(a))
-    .map((a) => ({
-      label: a.disabled ? `${a.label} — ${a.disabled}` : a.label,
-      disabled: !!a.disabled,
-      onSelect: () => chooseAction(a),
-    })),
+const setupSections = computed(() =>
+  view.value?.id === "applications"
+    ? view.value.sections.filter((section) => section.title !== "Environments")
+    : [],
 );
-function directLinks(links: Link[] = []) {
-  return links.filter(
-    (link, index) => index < 1 || link.label === "Inspect phases",
-  );
-}
-function moreLinks(links: Link[] = []) {
-  return links
-    .filter((link) => !directLinks(links).includes(link))
-    .map((link) => ({ label: link.label, onSelect: () => follow(link) }));
-}
+const quickActions = computed(() =>
+  [
+    { id: "deployments", label: "View deployments", icon: "square-3-stack-3d" },
+    { id: "logs", label: "View logs", icon: "document-text" },
+    { id: "jobs", label: "View jobs", icon: "command-line" },
+    { id: "compute", label: "View compute", icon: "server" },
+  ].filter((item) => snapshot.value?.views.some((v) => v.id === item.id)),
+);
+const hasApplications = computed(() =>
+  snapshot.value?.views.some((item) => item.id === "applications"),
+);
 const visibleFields = computed(() =>
   (action.value?.fields || []).filter(
     (f) => !f.when || values.value[f.when.key] === f.when.value,
   ),
+);
+const form = computed(() =>
+  action.value && snapshot.value
+    ? resourceForm(
+        action.value,
+        visibleFields.value,
+        values.value,
+        snapshot.value.scope,
+      )
+    : undefined,
 );
 async function request<T>(
   url: string,
@@ -294,6 +378,7 @@ async function loadContext() {
   if (!role.value) return;
   error.value = "";
   resetSelection();
+  filtersOpen.value = false;
   busy.value = true;
   organization.value = "";
   context.value = null;
@@ -334,12 +419,20 @@ async function loadScope() {
     if (current !== generation) return;
     snapshot.value = result;
     pickerOpen.value = false;
+    filtersOpen.value = false;
     context.value = result;
     updateRoles(result);
-    viewId.value = result.views.find((v) => v.id === props.initialView)?.id ?? result.views[0]?.id ?? "";
+    viewId.value =
+      result.views.find((v) => v.id === props.initialView)?.id ??
+      result.views[0]?.id ??
+      "";
+    await nextTick();
+    if (current === generation) scopeHeading.value?.focus();
   } catch (e) {
     if (current === generation) {
       message(e);
+      pickerOpen.value = true;
+      scope.value = "";
       if (
         role.value.startsWith("member-") &&
         [401, 403].includes((e as { statusCode?: number }).statusCode || 0)
@@ -347,8 +440,6 @@ async function loadScope() {
         memberRoles.value = [];
         role.value = "";
         context.value = null;
-        scope.value = "";
-        pickerOpen.value = true;
       }
     }
   } finally {
@@ -360,6 +451,7 @@ function chooseAction(a: Action, initial: Values = {}) {
   values.value = Object.fromEntries(
     a.fields.map((f) => [f.key, initial[f.key] ?? f.value]),
   );
+  if (a.id === "new-stage") values.value.reuse = false;
   draft.value = null;
   outcome.value = null;
 }
@@ -369,7 +461,7 @@ async function reviewStagedChanges() {
   if (!action.value?.fields.length) await review(true);
 }
 async function review(previewOnly = false) {
-  if (!action.value || !snapshot.value) return;
+  if (!action.value || !snapshot.value || form.value?.blocked) return;
   busy.value = true;
   error.value = "";
   const current = generation;
@@ -457,6 +549,12 @@ async function follow(link: Link) {
     error.value = "This destination is unavailable in the selected scope.";
 }
 function updateField(field: Field, value: unknown) {
+  if (
+    action.value?.id === "new-stage" &&
+    field.key !== "reuse" &&
+    values.value[field.key] !== value
+  )
+    values.value.reuse = false;
   values.value[field.key] =
     field.kind === "number" ? Number(value) : (value as Value);
 }
@@ -464,7 +562,8 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
   if (
     (event.metaKey || event.ctrlKey) &&
     event.key.toLowerCase() === "k" &&
-    snapshot.value
+    snapshot.value &&
+    !document.querySelector('[role="dialog"]')
   ) {
     event.preventDefault();
     palette.value = true;
@@ -474,6 +573,7 @@ watch(
   () => props.actor,
   () => {
     role.value = "";
+    filtersOpen.value = false;
     memberRoles.value = [];
     organization.value = "";
     context.value = null;
@@ -482,27 +582,7 @@ watch(
 );
 </script>
 <template>
-  <UMain class="max-w-7xl mx-auto p-4 sm:p-8 space-y-6">
-    <div class="flex flex-wrap justify-between items-start gap-4">
-      <div>
-        <div class="flex items-center gap-2">
-          <h1 class="text-3xl font-semibold tracking-tight">
-            Operations sandbox
-          </h1>
-        </div>
-        <p class="text-muted mt-2">
-          Explore isolated infrastructure with a role and environment of your
-          choice.
-        </p>
-      </div>
-      <UButton
-        v-if="snapshot"
-        variant="outline"
-        color="neutral"
-        @click="palette = true"
-        >Search destinations <UKbd value="meta" /> <UKbd value="K"
-      /></UButton>
-    </div>
+  <UMain class="max-w-7xl mx-auto p-4 sm:p-8 space-y-5">
     <UAlert
       v-if="error"
       color="error"
@@ -510,81 +590,30 @@ watch(
       close
       @update:open="error = ''"
     />
-    <UCollapsible v-model:open="pickerOpen">
-      <UButton v-if="snapshot" variant="outline" color="neutral" class="mb-2"
-        >Change role or environment</UButton
+    <div :class="snapshot ? 'border-b border-default pb-4' : 'max-w-2xl'">
+      <h1
+        :class="
+          snapshot
+            ? 'sr-only'
+            : 'text-3xl font-semibold tracking-tight text-highlighted'
+        "
       >
-      <template #content
-        ><UCard
-          ><div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <UFormField label="Simulation role"
-              ><USelect
-                v-model="role"
-                aria-label="Simulation role"
-                class="w-full"
-                :items="roleOptions"
-                :disabled="busy"
-                placeholder="Choose a role"
-                @update:model-value="loadContext" /></UFormField
-            ><UFormField label="Organization"
-              ><USelect
-                v-model="organization"
-                aria-label="Organization"
-                class="w-full"
-                :items="organizations"
-                placeholder="All organizations"
-                :disabled="!context || busy"
-                @update:model-value="resetSelection" /></UFormField
-            ><UFormField label="Find environment"
-              ><UInput
-                v-model="search"
-                aria-label="Find environment"
-                class="w-full"
-                placeholder="Search environments"
-                :disabled="!context || busy" /></UFormField
-            ><UFormField label="Sort environments"
-              ><USelect
-                v-model="sort"
-                aria-label="Sort environments"
-                class="w-full"
-                :items="[
-                  { label: 'Name', value: 'name' },
-                  { label: 'Last deployment', value: 'deployed' },
-                ]"
-                :disabled="!context || busy"
-            /></UFormField>
-          </div>
-          <div v-if="context" class="mt-4">
-            <UFormField label="Environment"
-              ><USelect
-                v-model="scope"
-                aria-label="Environment"
-                class="w-full sm:max-w-md"
-                :items="
-                  scopes.map((s) => ({
-                    label: `${s.organization} · ${s.app} · ${s.environment} · ${s.region}`,
-                    value: s.id,
-                  }))
-                "
-                :disabled="busy"
-                placeholder="Choose an environment"
-                @update:model-value="loadScope"
-            /></UFormField>
-            <p v-if="!scopes.length" class="text-muted text-sm mt-2">
-              No environments found.
-            </p>
-          </div></UCard
-        ></template
+        Operations sandbox
+      </h1>
+      <p v-if="!snapshot && !busy" class="text-muted text-sm mt-2 mb-5">
+        Choose a role, then an environment. Changes stay in this simulation.
+      </p>
+      <div
+        v-if="snapshot"
+        class="flex flex-wrap items-center justify-between gap-3"
       >
-    </UCollapsible>
-    <UEmpty v-if="busy && !snapshot" title="Loading sandbox…" role="status" />
-    <template v-if="snapshot"
-      ><div
-        class="rounded-xl bg-primary/5 border border-primary/20 p-5 flex flex-wrap gap-4 justify-between"
-      >
-        <div>
+        <div class="min-w-0 wrap-anywhere">
           <p class="text-xs text-muted">Current scope · {{ roleLabel }}</p>
-          <h2 class="text-xl font-semibold mt-1">
+          <h2
+            ref="scopeHeading"
+            tabindex="-1"
+            class="text-xl sm:text-3xl font-semibold tracking-tight text-highlighted mt-1"
+          >
             {{ snapshot.scope.organization
             }}<template
               v-if="snapshot.scope.app !== snapshot.scope.organization"
@@ -593,44 +622,235 @@ watch(
             >
             / {{ snapshot.scope.environment }}
           </h2>
-          <p class="text-sm text-muted mt-1 break-all">
-            {{ snapshot.scope.project }} · {{ snapshot.scope.region }} ·
-            {{ snapshot.scope.resource }}
+          <p class="text-sm text-muted mt-1">
+            {{ snapshot.scope.project }} · {{ snapshot.scope.region }}
           </p>
         </div>
-        <div>
+        <div class="flex items-center flex-wrap gap-2">
+          <UBadge :color="scopeTone" variant="soft">{{
+            snapshot.scope.status
+          }}</UBadge>
           <UButton
+            size="sm"
+            color="neutral"
             variant="ghost"
-            size="xs"
+            icon="i-heroicons-arrow-path"
             :loading="busy"
             @click="refreshSnapshot"
             >Refresh</UButton
           >
-          <p class="text-xs text-muted">Serving revision</p>
-          <p class="font-semibold mt-1">{{ snapshot.scope.revision }}</p>
-          <UBadge color="success" variant="soft">{{
-            snapshot.scope.status
-          }}</UBadge>
+          <UButton
+            size="sm"
+            variant="outline"
+            color="neutral"
+            aria-keyshortcuts="Meta+K Control+K"
+            icon="i-heroicons-magnifying-glass"
+            @click="palette = true"
+            ><span
+              >Search<span class="sr-only sm:not-sr-only">
+                destinations</span
+              ></span
+            >
+            <UKbd class="hidden sm:inline-flex" value="meta" />
+            <UKbd class="hidden sm:inline-flex" value="K" />
+          </UButton>
         </div>
       </div>
-      <div class="grid grid-cols-3 gap-2 sm:gap-3">
-        <UCard :ui="{ body: 'p-3 sm:p-5' }"
-          ><p class="text-muted text-xs sm:text-sm">Requests</p>
-          <p class="text-lg sm:text-2xl font-semibold">
-            {{ snapshot.scope.requests }}
-          </p></UCard
-        ><UCard :ui="{ body: 'p-3 sm:p-5' }"
-          ><p class="text-muted text-xs sm:text-sm">Error rate</p>
-          <p class="text-lg sm:text-2xl font-semibold">
-            {{ snapshot.scope.errors }}%
-          </p></UCard
-        ><UCard :ui="{ body: 'p-3 sm:p-5' }"
-          ><p class="text-muted text-xs sm:text-sm">Previews</p>
-          <p class="text-lg sm:text-2xl font-semibold">
-            {{ snapshot.scope.previews }}
-          </p></UCard
+      <div
+        class="flex items-center flex-wrap gap-x-4 gap-y-1"
+        :class="{ 'mt-2': snapshot }"
+      >
+        <UCollapsible
+          v-if="snapshot"
+          :key="snapshot.scope.id"
+          class="contents"
+          :ui="{ content: 'order-last w-full min-w-0' }"
         >
+          <template #default="{ open }">
+            <UButton
+              color="neutral"
+              variant="link"
+              size="sm"
+              class="px-0"
+              :trailing-icon="
+                open ? 'i-heroicons-chevron-up' : 'i-heroicons-chevron-down'
+              "
+              >Environment details</UButton
+            >
+          </template>
+          <template #content>
+            <dl
+              class="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm wrap-anywhere"
+            >
+              <div class="col-span-full">
+                <dt class="text-xs text-muted">Resource</dt>
+                <dd class="font-mono text-xs mt-1">
+                  {{ snapshot.scope.resource }}
+                </dd>
+              </div>
+              <div>
+                <dt class="text-xs text-muted">Serving revision</dt>
+                <dd>{{ snapshot.scope.revision }}</dd>
+              </div>
+              <div>
+                <dt class="text-xs text-muted">Requests</dt>
+                <dd>{{ snapshot.scope.requests.toLocaleString() }}</dd>
+              </div>
+              <div>
+                <dt class="text-xs text-muted">Error rate</dt>
+                <dd>{{ snapshot.scope.errors }}%</dd>
+              </div>
+              <div>
+                <dt class="text-xs text-muted">Previews</dt>
+                <dd>{{ snapshot.scope.previews }}</dd>
+              </div>
+            </dl>
+          </template>
+        </UCollapsible>
+        <UCollapsible
+          v-model:open="pickerOpen"
+          class="contents"
+          :ui="{ content: 'order-last w-full min-w-0' }"
+        >
+          <template v-if="snapshot" #default="{ open }">
+            <UButton
+              variant="link"
+              color="primary"
+              size="sm"
+              class="px-0"
+              :trailing-icon="
+                open ? 'i-heroicons-chevron-up' : 'i-heroicons-chevron-down'
+              "
+              >Change role or environment</UButton
+            >
+          </template>
+          <template #content>
+            <UCard
+              :class="snapshot ? 'mt-3' : 'max-w-2xl'"
+              :ui="{ body: 'space-y-5' }"
+            >
+              <UFormField label="Simulation role" :help="roleHelp">
+                <USelect
+                  v-model="role"
+                  aria-label="Simulation role"
+                  class="w-full"
+                  :items="roleOptions"
+                  :ui="{ placeholder: 'text-default' }"
+                  :disabled="busy"
+                  placeholder="Choose a role"
+                  @update:model-value="loadContext"
+                />
+              </UFormField>
+              <template v-if="context">
+                <UFormField label="Environment">
+                  <USelect
+                    v-model="scope"
+                    aria-label="Environment"
+                    class="w-full"
+                    :ui="{
+                      placeholder: 'text-default',
+                      itemLabel: 'whitespace-normal wrap-anywhere',
+                      value: 'whitespace-normal text-left wrap-anywhere',
+                    }"
+                    :items="
+                      scopes.map((s) => ({
+                        label: [
+                          s.organization,
+                          s.app !== s.organization && s.app,
+                          s.environment,
+                          s.region,
+                        ]
+                          .filter(Boolean)
+                          .join(' · '),
+                        value: s.id,
+                      }))
+                    "
+                    :disabled="busy || !scopes.length"
+                    placeholder="Choose an environment"
+                    @update:model-value="loadScope"
+                  />
+                  <p
+                    v-if="!scopes.length"
+                    role="status"
+                    class="text-muted text-sm mt-2"
+                  >
+                    No environments found.
+                  </p>
+                </UFormField>
+                <div
+                  v-if="context.scopes.length"
+                  class="flex flex-wrap gap-2 items-start"
+                >
+                  <UCollapsible v-model:open="filtersOpen" class="grow min-w-0">
+                    <UButton
+                      variant="ghost"
+                      color="neutral"
+                      icon="i-heroicons-magnifying-glass"
+                      :trailing-icon="
+                        filtersOpen
+                          ? 'i-heroicons-chevron-up'
+                          : 'i-heroicons-chevron-down'
+                      "
+                      >Filter environments</UButton
+                    >
+                    <template #content>
+                      <div class="grid gap-3 sm:grid-cols-2 pt-3">
+                        <UFormField
+                          label="Find environment"
+                          class="sm:col-span-2"
+                        >
+                          <UInput
+                            v-model="search"
+                            aria-label="Find environment"
+                            class="w-full placeholder:text-default"
+                            placeholder="Name, app or project"
+                            :disabled="busy"
+                          />
+                        </UFormField>
+                        <UFormField label="Organization">
+                          <USelect
+                            v-model="organization"
+                            aria-label="Organization"
+                            class="w-full"
+                            :items="organizations"
+                            :ui="{ placeholder: 'text-default' }"
+                            placeholder="All organizations"
+                            :disabled="busy"
+                            @update:model-value="resetSelection"
+                          />
+                        </UFormField>
+                        <UFormField label="Sort environments">
+                          <USelect
+                            v-model="sort"
+                            aria-label="Sort environments"
+                            class="w-full"
+                            :items="[
+                              { label: 'Name', value: 'name' },
+                              { label: 'Last deployment', value: 'deployed' },
+                            ]"
+                            :disabled="busy"
+                          />
+                        </UFormField>
+                      </div>
+                    </template>
+                  </UCollapsible>
+                  <UButton
+                    v-if="filtersActive"
+                    variant="link"
+                    :disabled="busy"
+                    @click="clearFilters"
+                  >
+                    Clear filters
+                  </UButton>
+                </div>
+              </template>
+            </UCard>
+          </template>
+        </UCollapsible>
       </div>
+    </div>
+    <UEmpty v-if="busy && !snapshot" title="Loading sandbox…" role="status" />
+    <template v-if="snapshot">
       <div class="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
         <div>
           <UAccordion
@@ -654,53 +874,168 @@ watch(
             class="w-full"
           />
         </div>
-        <div v-if="view" class="space-y-4 min-w-0">
-          <div class="flex flex-wrap justify-between gap-3">
-            <div>
-              <h2 class="text-2xl font-semibold">
-                {{ view.title }}
+        <div v-if="view" :key="view.id" class="space-y-4 min-w-0">
+          <UButton
+            v-if="view.id !== 'applications' && hasApplications"
+            size="sm"
+            variant="link"
+            color="neutral"
+            class="px-0"
+            icon="i-heroicons-arrow-left"
+            @click="viewId = 'applications'"
+            >Back to application</UButton
+          >
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <h2
+                  ref="viewHeading"
+                  tabindex="-1"
+                  class="text-2xl font-semibold tracking-tight text-highlighted"
+                >
+                  {{ view.title }}
+                </h2>
                 <UBadge
                   v-if="view.status"
                   :color="view.tone || 'neutral'"
                   variant="soft"
                   >{{ view.status }}</UBadge
                 >
-              </h2>
-              <p class="text-muted">{{ view.description }}</p>
+              </div>
+              <p
+                v-if="view.id !== 'applications'"
+                class="text-muted mt-1 text-sm wrap-anywhere"
+              >
+                {{ view.description }}
+              </p>
             </div>
-            <div class="flex flex-wrap gap-2">
+            <SandboxActions
+              :view-id="view.id"
+              v-if="view.id !== 'applications'"
+              :actions="view.actions"
+              @choose="chooseAction"
+            />
+            <section
+              v-if="view.id === 'applications' && quickActions.length"
+              aria-label="Quick actions"
+              class="grid w-full grid-cols-2 sm:w-auto sm:flex sm:flex-wrap gap-2"
+            >
               <UButton
-                v-for="a in directActions"
-                :key="a.id"
-                :disabled="!!a.disabled"
-                :title="a.disabled"
-                @click="chooseAction(a)"
-                >{{ a.label }}</UButton
+                v-for="shortcut in quickActions"
+                :key="shortcut.id"
+                size="sm"
+                class="justify-center max-[360px]:px-1"
+                color="neutral"
+                variant="outline"
+                :icon="'i-heroicons-' + shortcut.icon"
+                :ui="{ leadingIcon: 'max-[360px]:hidden' }"
+                @click="viewId = shortcut.id"
+                >{{ shortcut.label }}</UButton
               >
-              <UDropdownMenu v-if="moreActions.length" :items="moreActions"
-                ><UButton variant="outline" color="neutral"
-                  >More actions</UButton
-                ></UDropdownMenu
-              >
-            </div>
+            </section>
+            <UCollapsible
+              v-if="
+                view.id === 'applications' &&
+                (view.actions.length || setupSections.length)
+              "
+              class="contents"
+              :ui="{ content: 'basis-full min-w-0' }"
+            >
+              <template #default="{ open }">
+                <UButton
+                  icon="i-heroicons-cog-6-tooth"
+                  color="neutral"
+                  variant="link"
+                  size="sm"
+                  class="px-0"
+                  :trailing-icon="
+                    open ? 'i-heroicons-chevron-up' : 'i-heroicons-chevron-down'
+                  "
+                  >Application setup</UButton
+                >
+              </template>
+              <template #content>
+                <div class="pt-4 space-y-4">
+                  <div v-if="view.facts" class="flex flex-wrap gap-2">
+                    <UBadge
+                      v-for="(value, key) in view.facts"
+                      :key="key"
+                      color="neutral"
+                      variant="soft"
+                    >
+                      {{ key }}: {{ value }}
+                    </UBadge>
+                  </div>
+                  <SandboxActions
+                    :view-id="view.id"
+                    :actions="view.actions"
+                    @choose="chooseAction"
+                  />
+                  <SandboxSection
+                    v-for="section in setupSections"
+                    :key="section.title"
+                    :section="section"
+                    @follow="follow"
+                  />
+                </div>
+              </template>
+            </UCollapsible>
           </div>
-          <p
-            v-for="a in view.actions.filter((a) => a.disabled && !a.rowOnly)"
-            :key="a.id"
-            class="text-sm text-muted"
-          >
-            {{ a.label }}: {{ a.disabled }}
-          </p>
           <UAlert v-if="view.notice" :title="view.notice" color="info" />
-          <div v-if="view.facts" class="flex flex-wrap gap-2">
+          <div
+            v-if="
+              view.id !== 'applications' && view.id !== 'logs' && facts.length
+            "
+            class="flex flex-wrap gap-2"
+          >
             <UBadge
-              v-for="(value, key) in view.facts"
+              v-for="[key, value] in facts"
               :key="key"
               variant="soft"
               color="neutral"
               >{{ key }}: {{ value }}</UBadge
             >
           </div>
+          <UCollapsible v-if="view.id === 'logs' && facts.length">
+            <template #default="{ open }">
+              <UButton
+                color="neutral"
+                variant="link"
+                class="px-0"
+                size="sm"
+                :trailing-icon="
+                  open ? 'i-heroicons-chevron-up' : 'i-heroicons-chevron-down'
+                "
+              >
+                Current log filters
+              </UButton>
+            </template>
+            <template #content>
+              <dl class="grid gap-3 mt-2 sm:grid-cols-2 lg:grid-cols-3 text-sm">
+                <div v-for="[key, value] in facts" :key="key">
+                  <dt class="text-muted">{{ key }}</dt>
+                  <dd class="wrap-anywhere">{{ value }}</dd>
+                </div>
+              </dl>
+            </template>
+          </UCollapsible>
+          <div v-if="view.id === 'compute'" class="flex flex-wrap gap-3">
+            <UFormField label="Workload type"
+              ><USelect v-model="computeType" :items="computeTypes"
+            /></UFormField>
+            <UFormField label="State"
+              ><USelect v-model="computeState" :items="computeStates"
+            /></UFormField>
+          </div>
+          <SandboxSection
+            v-for="section in visibleSections"
+            :key="section.title"
+            :section="section"
+            :active-environment="
+              view.id === 'applications' ? snapshot.scope.id : undefined
+            "
+            @follow="follow"
+          />
           <StackBoard
             v-if="view.id === 'applications' && stack"
             :state="{ resources: stack }"
@@ -708,61 +1043,6 @@ watch(
             @navigate="viewId = $event"
             @inspect="play('inspect')"
           />
-          <div v-if="view.id === 'compute'" class="flex flex-wrap gap-3">
-            <UFormField label="Workload type"><USelect v-model="computeType" :items="computeTypes" /></UFormField>
-            <UFormField label="State"><USelect v-model="computeState" :items="computeStates" /></UFormField>
-          </div>
-          <UCard v-for="section in visibleSections" :key="section.title"
-            ><h3 class="font-semibold text-lg">{{ section.title }}</h3>
-            <p v-if="section.description" class="text-sm text-muted">
-              {{ section.description }}
-            </p>
-            <UEmpty
-              v-if="!section.rows.length"
-              :title="section.empty || 'Nothing here yet'"
-            />
-            <div
-              v-for="row in section.rows"
-              :key="row.id"
-              class="py-4 border-b border-default last:border-0"
-            >
-              <div class="flex flex-wrap gap-x-5 gap-y-2">
-                <div v-for="(value, key) in row.cells" :key="key">
-                  <p class="text-xs text-muted">{{ key }}</p>
-                  <p class="font-medium break-all">{{ value }}</p>
-                </div>
-                <UBadge
-                  v-if="row.status"
-                  :color="row.tone || 'neutral'"
-                  variant="soft"
-                  >{{ row.status }}</UBadge
-                >
-              </div>
-              <div class="flex flex-wrap gap-2 mt-3">
-                <UButton
-                  v-if="row.details"
-                  size="xs"
-                  variant="outline"
-                  color="neutral"
-                  @click="detail = row.details"
-                  >Details</UButton
-                ><UButton
-                  v-for="link in directLinks(row.links)"
-                  :key="link.label"
-                  size="xs"
-                  variant="outline"
-                  @click="follow(link)"
-                  >{{ link.label }}</UButton
-                ><UDropdownMenu
-                  v-if="moreLinks(row.links).length"
-                  :items="moreLinks(row.links)"
-                  ><UButton size="xs" variant="outline" color="neutral"
-                    >More options</UButton
-                  ></UDropdownMenu
-                >
-              </div>
-            </div></UCard
-          >
           <div v-if="view.links" class="flex flex-wrap gap-2">
             <template v-for="link in view.links" :key="link.label">
               <ULink
@@ -803,7 +1083,9 @@ watch(
     >
       <UCard
         class="shadow-lg"
-        :ui="{ body: 'flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:p-4' }"
+        :ui="{
+          body: 'flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:p-4',
+        }"
       >
         <p class="text-sm font-medium" role="status">
           {{ stagedDeployment.count }}
@@ -826,7 +1108,10 @@ watch(
             >Deploy</UButton
           >
         </div>
-        <p v-if="stagedDeployment.deployAction?.disabled" class="text-xs text-muted basis-full">
+        <p
+          v-if="stagedDeployment.deployAction?.disabled"
+          class="text-xs text-muted basis-full"
+        >
           {{ stagedDeployment.deployAction.disabled }}
         </p>
       </UCard>
@@ -844,6 +1129,16 @@ watch(
     <UModal
       :open="!!action"
       title="Review change"
+      :description="
+        snapshot
+          ? [
+              snapshot.scope.app,
+              snapshot.scope.environment,
+              roleLabel,
+              'Simulation',
+            ].join(' · ')
+          : undefined
+      "
       :ui="{
         content: 'max-h-[90dvh] flex flex-col',
         body: 'overflow-y-auto min-h-0',
@@ -853,36 +1148,75 @@ watch(
       ><template #body
         ><div v-if="action" class="space-y-4 min-w-0 break-words">
           <h3 class="font-semibold">{{ action.label }}</h3>
-          <p class="text-muted">{{ action.description }}</p>
-          <UAlert v-if="error" color="error" :title="error" /><template
-            v-if="!draft"
-            ><UFormField
-              v-for="field in visibleFields"
-              :key="field.key"
-              :label="field.label"
-              :description="field.description"
-              ><USelect
-                v-if="field.kind === 'select'"
-                :model-value="String(values[field.key] ?? '')"
-                :items="field.options"
-                class="w-full"
-                @update:model-value="updateField(field, $event)" /><USwitch
-                v-else-if="field.kind === 'toggle'"
-                :model-value="Boolean(values[field.key])"
-                @update:model-value="updateField(field, $event)" /><UTextarea
-                v-else-if="field.kind === 'textarea'"
-                :model-value="String(values[field.key] ?? '')"
-                class="w-full"
-                @update:model-value="updateField(field, $event)" /><UInput
-                v-else
-                :model-value="String(values[field.key] ?? '')"
-                :type="field.kind"
-                :min="field.min"
-                :max="field.max"
-                class="w-full"
-                @update:model-value="updateField(field, $event)"
-            /></UFormField> </template
-          ><template v-else
+          <p class="text-muted">
+            {{ form?.description || action.description }}
+          </p>
+          <UAlert v-if="error" color="error" :title="error" />
+          <template v-if="!draft && form">
+            <SandboxFields
+              :fields="form.primary"
+              :values="values"
+              @change="updateField"
+            />
+            <UCard
+              v-if="form.settings.length"
+              variant="subtle"
+              :ui="{ body: 'p-4 sm:p-4' }"
+            >
+              <p class="text-sm font-medium text-highlighted">
+                Resource settings
+              </p>
+              <p v-if="form.summary" class="text-sm text-muted mt-1">
+                {{ form.summary }}
+              </p>
+              <dl
+                v-if="form.resources.length"
+                class="grid grid-cols-2 gap-x-3 gap-y-2 mt-3 text-sm wrap-anywhere"
+              >
+                <div v-for="item in form.resources" :key="item.label">
+                  <dt class="text-xs text-muted">{{ item.label }}</dt>
+                  <dd>{{ item.value }}</dd>
+                </div>
+              </dl>
+              <UCollapsible class="mt-2">
+                <template #default="{ open }">
+                  <UButton
+                    size="sm"
+                    variant="link"
+                    class="px-0"
+                    :trailing-icon="
+                      open
+                        ? 'i-heroicons-chevron-up'
+                        : 'i-heroicons-chevron-down'
+                    "
+                    >Customize settings</UButton
+                  >
+                </template>
+                <template #content>
+                  <div class="space-y-4 pt-3">
+                    <SandboxFields
+                      :fields="form.settings"
+                      :values="values"
+                      @change="updateField"
+                    />
+                  </div>
+                </template>
+              </UCollapsible>
+            </UCard>
+            <UAlert
+              v-for="warning in form.warnings"
+              :key="warning"
+              :title="warning"
+              color="warning"
+            />
+            <SandboxFields
+              v-if="form.approval && values.mode !== 'Blank'"
+              :fields="[form.approval]"
+              :values="values"
+              @change="updateField"
+            />
+          </template>
+          <template v-else-if="draft"
             ><p class="font-medium">{{ draft.title }} · {{ draft.target }}</p>
             <p>{{ draft.summary }}</p>
             <div
@@ -922,9 +1256,13 @@ watch(
           :color="draft.destructive ? 'error' : 'primary'"
           @click="apply"
           >Confirm</UButton
-        ><UButton v-else-if="action && !draft" :loading="busy" @click="review()">{{
-          action.readOnly ? "Inspect" : "Review change"
-        }}</UButton></template
+        ><UButton
+          v-else-if="action && !draft"
+          :disabled="form?.blocked"
+          :loading="busy"
+          @click="review()"
+          >{{ action.readOnly ? "Inspect" : "Review change" }}</UButton
+        ></template
       >
     </UModal>
     <UModal
@@ -933,7 +1271,14 @@ watch(
       @update:open="!$event && (outcome = null)"
       ><template #body
         ><div v-if="outcome" class="space-y-3 min-w-0 break-words">
-          <UBadge :color="outcome.status === 'partial' ? 'warning' : 'primary'">{{ outcome.status === "partial" ? "Partially completed" : outcome.status }}</UBadge>
+          <UBadge
+            :color="outcome.status === 'partial' ? 'warning' : 'primary'"
+            >{{
+              outcome.status === "partial"
+                ? "Partially completed"
+                : outcome.status
+            }}</UBadge
+          >
           <h3 class="font-semibold">{{ outcome.title }}</h3>
           <ResourceMetrics
             v-if="outcome.actionId === 'inspect-resource-metrics'"
@@ -988,13 +1333,5 @@ watch(
         </div></template
       ></UModal
     >
-    <UModal
-      :open="!!detail"
-      title="Details"
-      @update:open="!$event && (detail = null)"
-      ><template #body
-        ><div>
-          <JsonResponse :value="detail" copy /></div></template
-    ></UModal>
   </UMain>
 </template>

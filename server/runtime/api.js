@@ -1,3 +1,5 @@
+import { buildsApi } from "../build-api.js";
+import { runInventory } from "../run-inventory.js";
 import { createLab } from "../lab/engine.js";
 import { check, people } from "../policy.js";
 import { networkInterfaces } from "node:os";
@@ -112,6 +114,26 @@ export default defineEventHandler(async (event) => {
         403,
         "Select a QA fixture identity.",
       );
+    if (path === "/api/cloud-run") {
+      check(req.method === "GET", 405);
+      check(
+        requiresLogin &&
+          valid &&
+          actor === "google" &&
+          preview === undefined &&
+          req.headers["x-iris-sandbox"] === undefined &&
+          !url.search,
+        403,
+        "Signed Google session required",
+      );
+      const result = await runInventory(signed.db.users[0].email);
+      check(
+        signed.expires > Date.now() && session(req, port).current === signed,
+        401,
+        "Session expired",
+      );
+      return result;
+    }
     let body = {};
     if (req.method !== "GET") {
       check(["PATCH", "POST"].includes(req.method), 405);
@@ -127,8 +149,49 @@ export default defineEventHandler(async (event) => {
       body = JSON.parse(data);
       check(body && typeof body === "object" && !Array.isArray(body));
     }
+    if (path === "/api/builds" || path.startsWith("/api/builds/")) {
+      const action =
+        path === "/api/builds" ? "list" : path.slice("/api/builds/".length);
+      const read = path === "/api/builds";
+      check(
+        read
+          ? req.method === "GET"
+          : req.method === "POST" && ["review", "execute"].includes(action),
+        405,
+      );
+      const current = () =>
+        valid &&
+        signed.expires > Date.now() &&
+        session(req, port).current === signed;
+      check(
+        req.iris &&
+          requiresLogin &&
+          !live &&
+          !runtime.ephemeral &&
+          current() &&
+          preview === undefined &&
+          actor === "google" &&
+          !url.search &&
+          req.headers["x-iris-sandbox"] === undefined,
+        403,
+        "Signed account required",
+      );
+      if (!read)
+        check(
+          origin === publicOrigin &&
+            req.headers.origin === origin &&
+            req.headers["x-iris-build"] === "explicit",
+          403,
+          "Confirm on the public Iris site.",
+        );
+      return await buildsApi({ signed, current, action, body });
+    }
     if (path === "/api/live-jobs" || path.startsWith("/api/live-jobs/")) {
-      if (process.env.IRIS_LIVE_JOBS !== "1" && path === "/api/live-jobs" && req.method === "GET")
+      if (
+        process.env.IRIS_LIVE_JOBS !== "1" &&
+        path === "/api/live-jobs" &&
+        req.method === "GET"
+      )
         return { enabled: false, jobs: [], history: [] };
       check(process.env.IRIS_LIVE_JOBS === "1", 404, "Live jobs disabled");
       check(
@@ -178,7 +241,12 @@ export default defineEventHandler(async (event) => {
       }
       const result = qa(req.method, url, body, actor, req.headers["if-match"]);
       return req.method === "GET" && path === "/api/session"
-        ? { ...result, preview: true, expires: signed.expires }
+        ? {
+            ...result,
+            preview: true,
+            account: signed.account,
+            expires: signed.expires,
+          }
         : result;
     }
     if (actor === "google")

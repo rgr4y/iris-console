@@ -1,15 +1,16 @@
 {
   "scope": "ui-standards",
-  "task": "43c76953-5dd9-8115-b2f0-e5312ddc3d37",
+  "task": "43c76953-5dd9-81db-b921-ce6b6a1a6015",
   "decision": "approved",
   "contributors": [
     "Rob Gray",
     "iris-coordinator",
     "iris-merge-docs",
-    "iris-milestone-docs"
+    "iris-milestone-docs",
+    "simple-view-sweep"
   ],
-  "reviewer": "merged-guide-gate",
+  "reviewer": "visible-summary-audit",
   "fresh_context": true,
-  "digest": "8e4179343d61a1012313c6f7f0f70cbf175fcb8bdb4781cf1ccfff4b49d86006",
-  "evidence": "Reviewed staged merge against main and origin/main. Sandbox walkthrough and acceptance guide preserved, all skill links resolve, and queue digest covers all three real project skill directories. stories:check, ui:check, staged diff check and targeted discovery test passed. Submitted digest matched before and after checks."
+  "digest": "caf4644ba0f0504ebc8f354fe3deddff2bf4ec3127565dda02ff3b2b43ba418e",
+  "evidence": "Brave mobile loopback sweep passed four roles, 61 destinations and 26 summary and JSON checks. Each nonempty summary label and value must be visible before opening Resource JSON. Verified the first-interaction guide and isolated fixture use. Script syntax and diff checks passed, and the digest matched before and after testing."
 }

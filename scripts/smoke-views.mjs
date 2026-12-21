@@ -82,7 +82,20 @@ test("visit each sandbox destination and check the first JSON response", async (
       const details = p.getByRole("button", { name: "Details", exact: true });
       if (await details.count()) {
         await details.first().click();
-        const dialog = p.getByRole("dialog");
+        const dialog = p.getByRole("dialog", { name: "Details" });
+        await dialog.waitFor();
+        const terms = dialog.locator("dl dt");
+        const values = dialog.locator("dl dd");
+        assert.ok((await terms.count()) > 0, v.id + " has a readable summary");
+        assert.equal(await terms.count(), await values.count());
+        for (let i = 0; i < await terms.count(); i++) {
+          assert.ok(await terms.nth(i).isVisible(), v.id + " summary term is visible");
+          assert.ok(await values.nth(i).isVisible(), v.id + " summary value is visible");
+          assert.ok((await terms.nth(i).innerText()).trim());
+          assert.ok((await values.nth(i).innerText()).trim());
+        }
+        assert.equal(await dialog.locator("pre").count(), 0);
+        await dialog.getByRole("button", { name: "Resource JSON" }).click();
         await verifyFormattedJson(dialog);
         detailChecks.add(v.id);
         await p.keyboard.press("Escape");

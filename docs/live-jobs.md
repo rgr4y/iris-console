@@ -1,6 +1,6 @@
 # Live Cloud Run jobs
 
-On the signed-in Overview, review a job, check the target and impact, and explicitly confirm execution. QA and the operations sandbox use fixtures. The Google login client requests only openid and email.
+On the signed-in Overview, review a job, check the target and impact, and explicitly confirm execution. QA and the operations sandbox use fixtures. The Google login client requests only openid, email and profile.
 
 | Job | Effect |
 | --- | --- |

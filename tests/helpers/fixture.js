@@ -102,6 +102,26 @@ export async function navigate(page, route) {
   }
 }
 
+export async function revealResourceJson(dialog) {
+  const disclosure = dialog.getByRole("button", {
+    name: "Resource JSON",
+    exact: true,
+  });
+  await disclosure.waitFor();
+  assert.equal(
+    await dialog.getByLabel("Formatted JSON response").isVisible(),
+    false,
+  );
+  assert.equal(
+    await dialog
+      .getByRole("button", { name: "Copy JSON", exact: true })
+      .count(),
+    0,
+  );
+  await disclosure.click();
+  return verifyFormattedJson(dialog);
+}
+
 export async function verifyFormattedJson(container, index = 0) {
   const formatted = container
     .locator('pre[aria-label="Formatted JSON response"]')

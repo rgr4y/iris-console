@@ -98,6 +98,7 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
   assert.deepEqual(url.searchParams.get("scope")?.split(" "), [
     "openid",
     "email",
+    "profile",
   ]);
   nonce = url.searchParams.get("nonce");
   assert.ok(nonce);
@@ -350,6 +351,11 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
     });
   });
   await page.goto(base);
+  assert.equal(
+    await page.getByRole("button", { name: "Open QA as Admin" }).count(),
+    0,
+  );
+  await page.getByRole("button", { name: "Dev", exact: true }).click();
   const migrate = page.getByRole("button", {
     name: "Run migration",
     exact: true,
@@ -362,7 +368,9 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
   await confirmJob.getByRole("button", { name: "Cancel" }).click();
   assert.equal(submissions, 0);
   assert.equal(
-    await page.getByRole("button", { name: "Enter maintenance mode" }).isDisabled(),
+    await page
+      .getByRole("button", { name: "Enter maintenance mode" })
+      .isDisabled(),
     true,
   );
   await migrate.click();
@@ -377,8 +385,13 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
     exact: true,
   });
   const menu = page.getByRole("menu");
-  const enterQa = banner.getByRole("button", {
-    name: "Open full console → QA as Admin",
+  const main = page.getByRole("main");
+  const overviewSandbox = main.getByRole("link", {
+    name: "Open sandbox",
+    exact: true,
+  });
+  const enterQa = main.getByRole("button", {
+    name: "Open QA as Admin",
     exact: true,
   });
   const exitQa = banner.getByRole("button", { name: "Exit QA", exact: true });
@@ -391,9 +404,43 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
       });
     }
   };
-  await page
-    .getByRole("button", { name: "Open full console → QA as Admin" })
+  async function verifyOverviewEntry() {
+    await enterQa.waitFor();
+    await overviewSandbox.waitFor();
+    assert.equal(
+      await page
+        .getByRole("link", { name: "Open sandbox", exact: true })
+        .count(),
+      1,
+    );
+    assert.equal(
+      await page
+        .getByRole("button", { name: "Open QA as Admin", exact: true })
+        .count(),
+      1,
+    );
+    assert.equal(
+      await page.getByRole("button", { name: /Open full console/ }).count(),
+      0,
+    );
+  }
+  async function verifyHeadingFocus() {
+    await page.locator("main h1:focus").waitFor();
+  }
+  await verifyOverviewEntry();
+  await overviewSandbox.click();
+  const signedSandboxRole = page.getByRole("main").getByRole("combobox", {
+    name: "Simulation role",
+    exact: true,
+  });
+  await signedSandboxRole.getByText("Choose a role", { exact: true }).waitFor();
+  assert.equal(await exitQa.count(), 0);
+  await banner
+    .getByRole("link", { name: "Leave sandbox", exact: true })
     .click();
+  await verifyOverviewEntry();
+  await enterQa.click();
+  await verifyHeadingFocus();
   for (const [hash, name] of Object.entries({
     overview: "Overview",
     services: "Services",
@@ -479,6 +526,7 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
         .find((value) => value.startsWith("__Host-iris4786="))
         .split(";")[0];
       await page.goto(base);
+      await page.getByRole("button", { name: "Dev", exact: true }).click();
       await enterQa.click();
     }
     const originalSession = await call("/api/session", browserCookie);
@@ -517,7 +565,6 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
         leaveSandbox,
         banner.getByText("Iris", { exact: true }),
         banner.getByText("Simulation", { exact: true }),
-        banner.getByText("Account", { exact: true }),
         exitQa,
       ]);
       await leaveSandbox.click();
@@ -546,12 +593,10 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
     );
     assert.equal(await banner.getByText(/Alex/).count(), 1);
     const qaRoleLabel = banner.getByText("Alex · Developer", { exact: true });
-    const accountLabel = banner.getByText("Account", { exact: true });
     const simulationBadge = banner.getByText("Simulation", { exact: true });
     await verifyLabels(width, [
       banner.getByText("Iris", { exact: true }),
       qaRoleLabel,
-      accountLabel,
       simulationBadge,
       openSandbox,
       exitQa,
@@ -571,8 +616,6 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
       exitQa,
       account,
       banner.getByRole("button", { name: "Refresh", exact: true }),
-      banner.getByRole("button", { name: "Interface sounds", exact: true }),
-      banner.getByRole("button", { name: "Toggle color mode", exact: true }),
     ];
     const boxes = await Promise.all(
       controls.map((control) => control.boundingBox()),
@@ -608,23 +651,28 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
       .getByRole("menuitem", { name: "Sign out", exact: true })
       .waitFor();
     await verifyLabels(width, [menu.getByText("Sign out", { exact: true })]);
+    await menu.getByText("dev@example.invalid", { exact: true }).waitFor();
+    for (const label of ["Interface sounds", "Dark mode"]) {
+      const toggle = menu.getByRole("menuitemcheckbox", { name: label });
+      const before = await toggle.getAttribute("aria-checked");
+      await toggle.click();
+      assert.notEqual(await toggle.getAttribute("aria-checked"), before);
+      await toggle.click();
+      assert.equal(await toggle.getAttribute("aria-checked"), before);
+    }
     await capture("iris-qa-account-menu-" + width);
     await page.keyboard.press("Escape");
     await menu.waitFor({ state: "hidden" });
     assert.ok(await account.evaluate((el) => el === document.activeElement));
 
     await exitQa.click();
-    await enterQa.waitFor();
+    await verifyOverviewEntry();
+    await verifyHeadingFocus();
     assert.equal(await qaRole.count(), 0);
     assert.equal(await banner.getByText(/Alex/).count(), 0);
     const signedBadge = banner.getByText("Google sign-in", { exact: true });
     await signedBadge.waitFor();
-    await verifyLabels(width, [
-      signedBadge,
-      enterQa,
-      openSandbox,
-      accountLabel,
-    ]);
+    await verifyLabels(width, [signedBadge, enterQa, overviewSandbox]);
     assert.equal(await exitQa.count(), 0);
     assert.equal(
       await page.evaluate(() => document.documentElement.scrollWidth),
@@ -679,9 +727,8 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
       : route.abort(),
   );
   await expiryPage.goto(base);
-  await expiryPage
-    .getByRole("button", { name: "Open full console → QA as Admin" })
-    .click();
+  await expiryPage.getByRole("button", { name: "Dev", exact: true }).click();
+  await expiryPage.getByRole("button", { name: "Open QA as Admin" }).click();
   await expiryPage
     .getByRole("banner")
     .getByRole("combobox", { name: "Simulation role" })

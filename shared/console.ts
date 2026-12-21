@@ -46,6 +46,7 @@ export interface Session extends Partial<AccessPolicy> {
   actor: string;
   iamMode: "google" | "fixture";
   google?: boolean;
+  account?: { name: string; email: string; picture?: string };
   preview?: boolean;
   expires?: number;
   identities: Pick<Developer, "id" | "name">[];

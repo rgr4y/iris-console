@@ -1,5 +1,6 @@
 export default defineAppConfig({
   ui: {
+    skeleton: { base: "iris-shimmer animate-none" },
     colors: {
       primary: 'violet',
       secondary: 'fuchsia',

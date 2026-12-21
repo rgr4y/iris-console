@@ -16,7 +16,7 @@ The Nitro route handler in `server/runtime/api.js` dispatches to `server/workspa
 
 ## Signed QA and permission help
 
-**Open full console → QA as Admin** opts into the test workspace. The browser sends `X-Iris-Preview: isolated` and an explicit fixture actor. The server requires a valid web session, verifies it again after reading the body, then looks up that session’s own workspace. The preview header cannot be combined with the sandbox, IAM probe or login controls. Changing the identity header alone never opens QA. The signed-in Google identity remains separate.
+**Open QA as Admin** opts into the test workspace. Its advanced access is simulated and triggers no live jobs. The browser sends `X-Iris-Preview: isolated` and an explicit fixture actor. The server requires a valid web session, verifies it again after reading the body, then looks up that session’s own workspace. The preview header cannot be combined with the sandbox, IAM probe or login controls. Changing the identity header alone never opens QA. The signed-in Google identity remains separate.
 
 `GET /api/session` returns `permissionHelp` keyed by the effective permissions of the current actor. Explanations come from `server/policy.js`. The administrative matrix can explain an unavailable permission without conferring it. The signed web identity can inspect its own policy with no access to another user’s grants. The IAM check displays service-specific results separately from the Iris grants.
 

@@ -214,7 +214,10 @@ test("the console stays usable when local sound storage or playback is blocked",
   assert.equal(await toggle(page).getAttribute("aria-pressed"), "false");
   await navigate(page, "overview");
   await database(page).click();
-  await page.getByText("Resource JSON").waitFor();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Resource JSON", exact: true })
+    .waitFor();
   assert.deepEqual(errors, []);
 });
 test("motion follows system changes and keyboard focus activates the same connections", async (t) => {

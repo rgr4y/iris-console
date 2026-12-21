@@ -1,6 +1,6 @@
 {
   "scope": "ui-feedback",
-  "task": "43c76953-5dd9-81ea-b464-c0f8751aeafc",
+  "task": "43c76953-5dd9-81c0-a233-e81cdfe85426",
   "decision": "approved",
   "contributors": [
     "editor-newlines",
@@ -10,6 +10,7 @@
     "iris-drilldown",
     "iris-metrics",
     "iris-width-repair",
+    "iris-workspace-first",
     "metrics",
     "mobile-fit",
     "operations",
@@ -25,8 +26,8 @@
     "views_fixes",
     "workspace-ui"
   ],
-  "reviewer": "width-and-history-gate",
+  "reviewer": "operator-paths-review",
   "fresh_context": true,
-  "digest": "c07abfe0bff3abd78ed0cdceceacb03af87158c0bc78f5b7432dcb8dd50f9d78",
-  "evidence": "Reviewed normalized reveal and update measurements plus serialization and history boundaries. All 11 disposable Brave fixture tests passed, including exact readback, history, and storage checks. pnpm ui:check and git diff --check passed. Scope digest matched before and after."
+  "digest": "700f8afc6dea94bdc9b60e3b51b5c33bfd6e14531704ced65cab4abde593d076",
+  "evidence": "Independent review: Ready scope and history verified; scoped navigation, creation defaults, sharing and review inspected. Brave isolated browser tests 16 passed; pnpm ui:check and git diff --check passed; digest unchanged."
 }

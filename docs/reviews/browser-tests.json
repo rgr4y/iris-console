@@ -1,14 +1,16 @@
 {
   "scope": "browser-tests",
-  "task": "43c76953-5dd9-819b-878d-d0853c4705d8",
+  "task": "43c76953-5dd9-819b-91e9-dd72ab5213c1",
   "decision": "approved",
   "contributors": [
     "Rob Gray",
+    "basic-path-browser",
     "header-tests",
     "iris-browser-delivery",
     "iris-browser-milestone",
     "iris-drilldown-tests",
     "iris-merge-tests",
+    "iris-preset-followthrough",
     "iris-runtime-browser",
     "mobile-fit-tests",
     "oauth_tests",
@@ -21,8 +23,8 @@
     "version-tests",
     "workspace-tests"
   ],
-  "reviewer": "merged-tests-check",
+  "reviewer": "aria-navigation-check",
   "fresh_context": true,
-  "digest": "02b80f10bfe093ddd206772d37b40f867309ff477ed07a492572ed08b9c45324",
-  "evidence": "Confirmed three reusable skills, three project skills and checkout symlink targets; reviewed hidden lease examples against CLI. Both Node review tests, both browser file syntax checks and staged whitespace check passed. Approved browser files match HEAD byte for byte and retain the additional milestone and secret regressions against origin/main. Digest matched before and after."
+  "digest": "e070bfa93e61370c319127c139833d58e205bddfea6db5586068753968a98a8f",
+  "evidence": "Independent review: Ready scope matches; isolated Brave browser tests 14/14 pass; mobile focus and navigation, presets, explicit sharing approval and no apply verified; git diff --check passes; digest unchanged."
 }

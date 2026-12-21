@@ -38,7 +38,10 @@ function request(url, cookie, actor = "google") {
   };
 }
 
-async function attempt(t, { claims = {}, tunnel = false } = {}) {
+async function attempt(
+  t,
+  { claims = {}, tunnel = false, remember = false, previous } = {},
+) {
   let authorization;
   let exchanged = 0;
   const probe = t.mock.fn(async () => {
@@ -79,7 +82,8 @@ async function attempt(t, { claims = {}, tunnel = false } = {}) {
     probe,
   };
   const start = response();
-  const login = request("/api/google/login");
+  const login = request("/api/google/login" + (remember ? "?remember=1" : ""));
+  if (previous) login.headers.cookie = previous;
   if (tunnel) login.iris.origin = publicOrigin;
   await beginOAuth(login, start, deps);
   const state = authorization.state;
@@ -129,7 +133,7 @@ test("OAuth uses PKCE and accepts an identity token without requesting cloud acc
   );
   assert.equal(flow.authorization.code_challenge_method, "S256");
   assert.equal(flow.authorization.access_type, "online");
-  assert.deepEqual(flow.authorization.scope, ["openid", "email"]);
+  assert.deepEqual(flow.authorization.scope, ["openid", "email", "profile"]);
   assert.notEqual(flow.authorization.state, flow.authorization.nonce);
   assert.match(
     flow.start.cookies[0],
@@ -243,7 +247,24 @@ test("runtime requires authentication and rejects an expired OAuth cookie", asyn
   await flow.complete();
   const cookie = flow.finish.cookies[1].split(";")[0];
   assert.equal((await call(request("/api/session", cookie))).status, 200);
+  const inventory = "/api/cloud-run";
+  assert.equal((await call(request(inventory))).status, 401);
+  assert.equal((await call(request(inventory, cookie, "admin"))).status, 403);
+  assert.equal(
+    (await call(request(inventory + "?project=other", cookie))).status,
+    403,
+  );
+  for (const header of ["x-iris-preview", "x-iris-sandbox"]) {
+    const isolated = request(inventory, cookie);
+    isolated.headers[header] = "isolated";
+    assert.equal((await call(isolated)).status, 403);
+  }
+  assert.equal(
+    (await call({ ...request(inventory, cookie), method: "POST" })).status,
+    405,
+  );
   t.mock.timers.setTime(Date.now() + 900001);
+  assert.equal((await call(request(inventory, cookie))).status, 401);
   assert.equal((await call(request("/api/session", cookie))).status, 401);
   assert.equal(
     (await call(request("/api/session", cookie, "admin"))).status,
@@ -273,6 +294,41 @@ test("browser shows the required Google sign-in screen before loading a session"
   await signIn.waitFor();
   assert.equal(await signIn.getAttribute("href"), origin + "/api/google/login");
   assert.equal(await page.locator("header").count(), 0);
+  // Simulate the public origin with every request intercepted locally.
+  const securePage = await browser.newPage();
+  securePage.on("pageerror", (error) => errors.push(error.message));
+  const secureLink = securePage.getByRole("link", {
+    name: "Continue with Google",
+  });
+  await securePage.route("**/*", async (route) => {
+    const url = new URL(route.request().url());
+    assert.equal(url.origin, publicOrigin);
+    const path = url.pathname;
+    if (path === "/api/session") sessionRequests.push(path);
+    if (path === "/api/google/status")
+      return route.fulfill({ json: { signedIn: false, requiresLogin: true } });
+    const response = await securePage.request.get(base + path);
+    await route.fulfill({ response });
+  });
+  await securePage.goto(publicOrigin);
+  const remember = securePage.getByRole("checkbox", {
+    name: /Keep me signed in/,
+  });
+  await secureLink.waitFor({ timeout: 5000 });
+  assert.equal(
+    await remember.count(),
+    1,
+    await securePage.locator("body").innerText(),
+  );
+  assert.equal(
+    await secureLink.getAttribute("href"),
+    publicOrigin + "/api/google/login?remember=1",
+  );
+  await remember.click();
+  assert.equal(
+    await secureLink.getAttribute("href"),
+    publicOrigin + "/api/google/login",
+  );
   assert.deepEqual(sessionRequests, []);
   assert.deepEqual(errors, []);
 });
@@ -316,6 +372,64 @@ test("the authenticated account menu signs out without falling back to an admin"
       },
     });
   });
+  let refreshes = 0;
+  await page.route("**/api/cloud-run", (route) => {
+    assert.equal(route.request().headers()["x-iris-demo-actor"], "google");
+    return route.fulfill({
+      json: {
+        configured: true,
+        project: "sample-project",
+        checkedAt: new Date().toISOString(),
+        regions: [
+          {
+            region: "us-west1",
+            workers: [
+              {
+                name: "scheduler",
+                status: "Ready",
+                details: { "Configured instances": 0 },
+              },
+              {
+                name: "failed-pool",
+                status: "Failed",
+                details: { "Configured instances": 0 },
+              },
+              { name: "unknown-size", status: "Ready" },
+              {
+                name: "queue-pool",
+                status: "Ready",
+                details: { "Configured instances": 2 },
+                json: { name: "queue-pool" },
+              },
+            ],
+            ...(refreshes
+              ? {
+                  builds: [
+                    {
+                      name: "build-0123456789-abcdef",
+                      status: "SUCCESS",
+                      details: { Steps: 4 },
+                      json: { status: "SUCCESS" },
+                    },
+                  ],
+                }
+              : { buildError: "Build history unavailable" }),
+            services: [
+              {
+                name: "newly-discovered",
+                revision: "newly-discovered-00001",
+                details: { Memory: "512Mi" },
+                json: { name: "newly-discovered" },
+                status: "Ready",
+                instances: refreshes++ ? 0 : 4,
+                sampledAt: new Date().toISOString(),
+              },
+            ],
+          },
+        ],
+      },
+    });
+  });
   await page.route("**/api/google/logout", (route) => {
     assert.equal(route.request().method(), "POST");
     assert.equal(route.request().headers()["x-iris-login"], "explicit");
@@ -323,6 +437,56 @@ test("the authenticated account menu signs out without falling back to an admin"
     return route.fulfill({ json: { ok: true } });
   });
   await page.goto(base);
+  await page.getByText("newly-discovered", { exact: true }).waitFor();
+  await page.getByText("4 instances", { exact: true }).waitFor();
+  await page.getByText("Build history unavailable").waitFor();
+  for (const [name, status] of [
+    ["scheduler", "Warning"],
+    ["queue-pool", "Ready"],
+    ["failed-pool", "Failed"],
+    ["unknown-size", "Ready"],
+  ]) {
+    const row = page.getByRole("button", { name: new RegExp(name) });
+    assert.equal(await row.getByText(status, { exact: true }).count(), 1);
+  }
+  await page.getByRole("button", { name: /scheduler/ }).click();
+  const worker = page.getByRole("dialog");
+  await worker.getByText("No worker instances are configured.").waitFor();
+  await worker.getByText("Ready", { exact: true }).waitFor();
+  await page.keyboard.press("Escape");
+  await worker.waitFor({ state: "hidden" });
+  const dialog = page.getByRole("dialog");
+  for (const [name, detail] of [
+    ["newly-discovered", "512Mi"],
+    ["queue-pool", "Configured instances"],
+  ]) {
+    const trigger = page.getByRole("button", { name: new RegExp(name) });
+    await trigger.click();
+    await dialog.getByText(detail, { exact: true }).waitFor();
+    const json = dialog.getByRole("button", { name: "Resource JSON" });
+    assert.equal((await json.innerText()).trim(), "{}");
+    assert.ok(await json.locator('[class*="heroicons:chevron-down"]').isVisible());
+    await json.click();
+    await dialog.locator("pre").waitFor();
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+  }
+  await page.getByRole("button", { name: "Refresh inventory" }).click();
+  await page.getByText("0 instances", { exact: true }).waitFor();
+  await page.setViewportSize({ width: 320, height: 800 });
+  const build = page.getByRole("button", { name: /build-0123456789/ });
+  await build.waitFor();
+  assert.equal(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+    true,
+  );
+  await build.click();
+  await dialog.getByText("Steps", { exact: true }).waitFor();
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  await page.setViewportSize({ width: 1280, height: 900 });
   const account = page.getByRole("button", { name: "Account", exact: true });
   await account.click();
   const out = page.getByRole("menuitem", { name: "Sign out", exact: true });
@@ -399,4 +563,125 @@ test("tunnel enforces exact HTTPS origin and binds both cookies to it", async (t
   );
   await assert.rejects(other.complete(), /Invalid OAuth response/);
   assert.equal(other.exchanges(), 0);
+});
+
+test("remembered HTTPS identity survives a fresh module, expires and is revoked on logout", async (t) => {
+  const fs = await import("node:fs");
+  const home = fs.mkdtempSync("/tmp/iris-remember-");
+  const previous = process.env.HOME;
+  process.env.HOME = home;
+  t.after(() => {
+    process.env.HOME = previous;
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+  t.mock.timers.enable({ apis: ["Date"] });
+  const login = async () => {
+    const flow = await attempt(t, {
+      tunnel: true,
+      remember: true,
+      claims: { picture: "https://lh3.googleusercontent.com/a/test" },
+    });
+    await flow.complete();
+    const header = flow.finish.cookies[1];
+    assert.match(header, /Max-Age=604800/);
+    assert.match(header, /Secure; HttpOnly; SameSite=Strict/);
+    const req = request("/api/session", header.split(";")[0]);
+    req.iris.origin = publicOrigin;
+    return req;
+  };
+  const req = await login();
+  const original = session(req, 4786).current;
+  original.db.users[0].grants.push("fake");
+  const fresh = await import("../server/login.js?restart");
+  t.mock.timers.setTime(Date.now() + 901000);
+  const restored = fresh.session(req, 4786).current;
+  assert.equal(restored.db.users[0].email, original.db.users[0].email);
+  assert.deepEqual(restored.db.users[0].grants, []);
+  assert.equal(
+    restored.account.picture,
+    "https://lh3.googleusercontent.com/a/test",
+  );
+  assert.equal(
+    fresh.session(request("/", req.headers.cookie.replace("__Host-", "")), 4786)
+      .current,
+    undefined,
+  );
+  fresh.logout(req, response(), 4786);
+  assert.equal(session(req, 4786).current, undefined);
+  const prior = await login();
+  const replacement = await attempt(t, {
+    tunnel: true,
+    previous: prior.headers.cookie,
+  });
+  await replacement.complete();
+  assert.match(replacement.finish.cookies[1], /Max-Age=900$/);
+  assert.equal(fresh.session(prior, 4786).current, undefined);
+  const expired = await login();
+  t.mock.timers.setTime(Date.now() + 604801000);
+  assert.equal(fresh.session(expired, 4786).current, undefined);
+});
+
+test("Account uses the Google photo and falls back to initials on image failure", async (t) => {
+  const base = await startFixture(t, 4817);
+  const browser = await startBrowser(t);
+  const page = await browser.newPage();
+  page.setDefaultTimeout(5000);
+  const picture = "https://lh3.googleusercontent.com/a/test";
+  let fail = false;
+  await page.route("**/*", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.href === picture)
+      return fail
+        ? route.abort()
+        : route.fulfill({
+            contentType: "image/svg+xml",
+            body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="16"/></svg>',
+          });
+    if (url.origin !== base) return route.abort();
+    if (url.pathname === "/api/google/status")
+      return route.fulfill({ json: { signedIn: true, requiresLogin: true } });
+    if (url.pathname === "/api/session")
+      return route.fulfill({
+        json: {
+          actor: "google",
+          google: true,
+          expires: Date.now() + 900000,
+          account: {
+            name: "Test User",
+            email: "test@example.invalid",
+            picture,
+          },
+          identities: [],
+          resources: [],
+          permissions: [],
+          version: 1,
+          iamMode: "fixture",
+        },
+      });
+    if (url.pathname === "/api/cloud-run")
+      return route.fulfill({ json: { configured: false } });
+    return route.continue();
+  });
+  await page.goto(base);
+  const account = page.getByRole("button", { name: "Account", exact: true });
+  await account.locator("img").waitFor();
+  assert.equal(await account.locator("img").getAttribute("src"), picture);
+  await page.waitForFunction(
+    () =>
+      document.querySelector('button[aria-label="Account"] img')?.naturalWidth >
+      0,
+  );
+  fail = true;
+  await page.reload();
+  await account.getByText("TU", { exact: true }).waitFor();
+  await account.click();
+  await page.getByRole("menu").getByText("test@example.invalid").waitFor();
+});
+test("profile URLs outside the Google image origin are ignored", async (t) => {
+  const flow = await attempt(t, {
+    claims: { picture: "https://lh3.googleusercontent.com.invalid/a/test" },
+  });
+  await flow.complete();
+  const req = request("/api/session", flow.finish.cookies[1].split(";")[0]);
+  assert.equal(session(req, 4786).current.account.picture, undefined);
 });

@@ -10,15 +10,15 @@ Open [Iris](https://iris.notarydash.com) or [localhost](http://localhost:4786) a
 
 | To test | Where to go | How to leave |
 | --- | --- | --- |
-| NotaryDash as a developer or admin | **Open full console → QA as Admin** opens the stack. Use the role picker to compare access. | **Exit QA** restores the signed-in Google identity. |
-| A deployment, recovery or training scenario | **Open sandbox**. Pick a role and environment, then use ⌘ K or Ctrl K to find a workflow. | **Leave sandbox** takes you back to the console. |
+| Daily operations and training | **Open sandbox**. Pick a role and environment, then use ⌘ K or Ctrl K to find a workflow. | **Leave sandbox** takes you back to the console. |
+| Advanced test access | **Open QA as Admin** opens the test workspace. Use the role picker to compare simulated access. | **Exit QA** restores the signed-in Google identity. |
 | End the web session | Open **Account** and select **Sign out**. | The sign-in screen returns. |
 
-QA and the operations sandbox have separate in-memory state. Entering QA grants no Google permissions. Exiting QA leaves the session active. Signing out, session expiry or restarting the listener ends access to its test state. Enter synthetic values only.
+QA and the operations sandbox have separate in-memory state. QA access is simulated, grants no Google permissions and triggers no live jobs. Exiting QA leaves the session active. Signing out, session expiry or restarting the listener ends access to its test state. Enter synthetic values only.
 
 ### Three checks to try
 
-1. On **Overview**, open the database block for a [formatted API response](docs/json-response.png). Inspect the queue and worker counts alongside it.
+1. On **Overview**, inspect the queue and worker counts, then open the database block and **Resource JSON** for a [formatted API response](docs/json-response.png). Use **Show specifications** for additional stack details.
 2. On **Settings**, hover a [permission key](docs/permission-hover.png). Tab to its information button or tap it on a phone. Switch to the Viewer and check which keys remain. In **Access**, compare a permission set with an individual override.
 3. As Admin, open **Inventory → Edit secret → Load test value** for `notarydash-prod-dotenv`. Change the [synthetic text](docs/secret-editor.png) and choose **Review new version**. The [confirmation](docs/secret-confirmation.png) lists Web and Queue on v26, the migration job on `latest` and Scheduler on v25. **Create new version** adds v27 to a fresh fixture. Numeric pins stay in place. **Cancel** leaves the current version unchanged.
 
@@ -40,7 +40,7 @@ Open [Iris locally](http://localhost:4786) or [through the tunnel](https://iris.
 
 For hot reload use `pnpm dev` on a trusted development network in place of the built listener. Keep the public hostname off the Nuxt development server. The standalone launcher on 4783 links to local sign-in on 4786.
 
-Google login requests only `openid` and `email`. The server verifies the identity token, state, PKCE, email status and nonce. It stores no Google access or refresh token. Sessions last 15 minutes. Signing out discards the session. No Google Cloud CLI or Google Cloud grant is needed.
+Google login requests only `openid`, `email` and `profile`. The server verifies the identity token, state, PKCE, email status and nonce. It stores no Google access or refresh token. On the HTTPS site, Keep me signed in remembers this browser for seven days across restarts. The private server database at `~/.config/iris-console/sessions/web.sqlite` stores a session hash, verified identity, optional Google photo URL and expiry. Signing out revokes it. Unchecked, localhost and live-job sessions last 15 minutes in memory. Sandbox changes remain temporary. No Google Cloud CLI or Google Cloud grant is needed.
 
 The signed-in account has no verified Cloud Run permissions. Google lists only the broad Cloud Platform scope for [service permission checks](https://docs.cloud.google.com/run/docs/reference/rest/v2/projects.locations.services/testIamPermissions), so Iris skips that check. Project permissions cannot stand in for a service-specific check. Previously granted Google permissions are not revoked by a change to this app.
 

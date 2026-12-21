@@ -20,13 +20,15 @@ const {
   logout,
   start,
 } = useConsoleSession(prepare);
-const { page, title, items } = useWorkspaceNav(state);
+const { page, title, items, dev } = useWorkspaceNav(state);
 const { motion, preference } = useMotionPreference();
 const motionOptions = [
   { label: "Follow system", value: "system" },
   { label: "Standard", value: "standard" },
   { label: "Reduced", value: "reduce" },
 ];
+const remember = ref(true);
+const publicLogin = location.origin === "https://iris.notarydash.com";
 const loginUrl = ["localhost", "127.0.0.1"].includes(location.hostname)
   ? "http://localhost:4786/api/google/login"
   : "https://iris.notarydash.com/api/google/login";
@@ -35,7 +37,12 @@ const signal = computed(() =>
   colorMode.value === "dark" ? signalDark : signalLight,
 );
 useHead({ link: [{ rel: "icon", type: "image/svg+xml", href: signal }] });
-const sandboxHashes = ["#sandbox", "#sandbox/compute", "#sandbox/compute-settings", "#sandbox/jobs"];
+const sandboxHashes = [
+  "#sandbox",
+  "#sandbox/compute",
+  "#sandbox/compute-settings",
+  "#sandbox/jobs",
+];
 const sandbox = ref(sandboxHashes.includes(location.hash));
 const sandboxDestination = ref(location.hash.split("/")[1]);
 const sandboxReturn = ref("#overview");
@@ -45,9 +52,36 @@ useEventListener(window, "hashchange", (event) => {
   sandbox.value = sandboxHashes.includes(location.hash);
   sandboxDestination.value = location.hash.split("/")[1];
 });
+function toggleDev() {
+  dev.value = !dev.value;
+  if (dev.value || page.value === "access") location.hash = "overview";
+}
 const wide = useMediaQuery("(min-width: 1024px)");
 const reviewDialog = useTemplateRef("reviewDialog");
 const currentNav = computed(() => items.value.find((item) => item.active));
+
+// Switching identity replaces the whole page, including the pressed button.
+let focusAfterSwitch = false;
+async function switchQa(changeMode: () => Promise<void>) {
+  if (busy.value) return;
+  focusAfterSwitch = true;
+  await changeMode();
+}
+watch(
+  [busy, sandbox],
+  () => {
+    if (!focusAfterSwitch || busy.value || (state.value && sandbox.value))
+      return;
+    focusAfterSwitch = false;
+    const target =
+      document.querySelector<HTMLElement>("main h1") ??
+      document.querySelector<HTMLElement>("main [role='alert']");
+    if (!target) return;
+    target.tabIndex = -1;
+    target.focus();
+  },
+  { flush: "post" },
+);
 const accessState = computed(() => {
   const data = state.value;
   if (!data?.users || !data.sets || !data.catalog) return null;
@@ -62,14 +96,61 @@ const identity = computed(() => {
   const data = state.value;
   if (!data?.google) return "us-west1";
   return [
-    data.users?.[0]?.email,
-    "Web only",
     data.expires &&
-      "Session expires " + new Date(data.expires).toLocaleTimeString(),
+      "Session expires " + new Date(data.expires).toLocaleString(),
   ]
     .filter(Boolean)
     .join(" · ");
 });
+const account = computed(() => {
+  const current = state.value;
+  if (current?.account) return current.account;
+  const user = current?.google ? current.users?.[0] : undefined;
+  return user && { name: user.name, email: user.email, picture: undefined };
+});
+const accountItems = computed(() => [
+  [
+    {
+      type: "label" as const,
+      label: account.value?.name || "Google account",
+      description: account.value?.email,
+      avatar: {
+        src: account.value?.picture,
+        alt: account.value?.name || "Google account",
+      },
+    },
+  ],
+  [
+    {
+      type: "checkbox" as const,
+      label: "Interface sounds",
+      icon: sounds.value
+        ? "i-heroicons-speaker-wave"
+        : "i-heroicons-speaker-x-mark",
+      checked: sounds.value,
+      onSelect: (event: Event) => event.preventDefault(),
+      onUpdateChecked: (value: boolean) => setSounds(value),
+    },
+    {
+      type: "checkbox" as const,
+      label: "Dark mode",
+      icon: colorMode.value === "dark" ? "i-heroicons-moon" : "i-heroicons-sun",
+      checked: colorMode.value === "dark",
+      onSelect: (event: Event) => event.preventDefault(),
+      onUpdateChecked: (value: boolean) => {
+        colorMode.preference = value ? "dark" : "light";
+      },
+    },
+  ],
+  [
+    {
+      label: "Sign out",
+      icon: "i-heroicons-arrow-right-on-rectangle",
+      disabled: busy.value,
+      onSelect: logout,
+    },
+  ],
+]);
 const mode = computed(() =>
   state.value?.google || state.value?.iamMode === "google"
     ? "Google sign-in"
@@ -114,19 +195,8 @@ watch(page, () => {
         class="inline-flex me-1"
         >{{ sandbox ? "Simulation" : mode }}</UBadge
       >
-      <UDropdownMenu
-        v-if="state.google || qa"
-        :items="[{ label: 'Sign out', disabled: busy, onSelect: logout }]"
-      >
-        <UButton
-          color="neutral"
-          variant="ghost"
-          trailing-icon="i-heroicons-chevron-down"
-          aria-label="Account"
-          >Account</UButton
-        >
-      </UDropdownMenu>
       <div
+        v-if="qa || (!state.google && !sandbox)"
         class="flex flex-wrap items-center gap-2 max-sm:order-last max-sm:basis-full"
       >
         <USelect
@@ -140,20 +210,27 @@ watch(page, () => {
           :disabled="busy"
           @update:model-value="refresh"
         />
-        <UButton v-if="state.google" :loading="busy" @click="enterQa"
-          >Open full console → QA as Admin</UButton
+        <UButton
+          v-if="state.google"
+          color="neutral"
+          variant="ghost"
+          :loading="busy"
+          @click="switchQa(enterQa)"
+          >Open QA as Admin</UButton
         >
-        <UButton v-if="qa" :loading="busy" @click="exitQa">Exit QA</UButton>
+        <UButton v-if="qa" :loading="busy" @click="switchQa(exitQa)"
+          >Exit QA</UButton
+        >
       </div>
       <UButton
-        v-if="state"
+        v-if="sandbox || !state.google"
         :to="sandbox ? sandboxReturn : '#sandbox'"
         external
         variant="outline"
         >{{ sandbox ? "Leave sandbox" : "Open sandbox" }}</UButton
       >
       <div class="flex items-center gap-1 max-sm:ms-auto">
-        <UTooltip v-if="state" text="Refresh">
+        <UTooltip v-if="!sandbox" text="Refresh">
           <UButton
             variant="ghost"
             color="neutral"
@@ -164,23 +241,50 @@ watch(page, () => {
             @click="refresh(state.actor)"
           />
         </UTooltip>
-        <UTooltip
-          :text="sounds ? 'Mute interface sounds' : 'Enable interface sounds'"
+        <UDropdownMenu
+          v-if="state.google || qa"
+          :items="accountItems"
+          :content="{ align: 'end' }"
+          :ui="{
+            content: 'w-64 max-w-[calc(100vw-1.5rem)]',
+            itemDescription: 'truncate',
+          }"
         >
           <UButton
-            variant="ghost"
+            aria-label="Account"
             color="neutral"
-            :icon="
-              sounds ? 'i-heroicons-speaker-wave' : 'i-heroicons-speaker-x-mark'
-            "
-            aria-label="Interface sounds"
-            :aria-pressed="sounds"
-            @click="setSounds(!sounds)"
-          />
-        </UTooltip>
-        <UTooltip text="Toggle color mode"
-          ><UColorModeButton aria-label="Toggle color mode"
-        /></UTooltip>
+            variant="ghost"
+            class="rounded-full p-1"
+          >
+            <UAvatar
+              :src="account?.picture"
+              :alt="account?.name || 'Google account'"
+              size="md"
+              class="bg-primary/10 text-primary ring ring-default"
+            />
+          </UButton>
+        </UDropdownMenu>
+        <template v-else>
+          <UTooltip
+            :text="sounds ? 'Mute interface sounds' : 'Enable interface sounds'"
+          >
+            <UButton
+              variant="ghost"
+              color="neutral"
+              :icon="
+                sounds
+                  ? 'i-heroicons-speaker-wave'
+                  : 'i-heroicons-speaker-x-mark'
+              "
+              aria-label="Interface sounds"
+              :aria-pressed="sounds"
+              @click="setSounds(!sounds)"
+            />
+          </UTooltip>
+          <UTooltip text="Toggle color mode"
+            ><UColorModeButton aria-label="Toggle color mode"
+          /></UTooltip>
+        </template>
       </div>
     </template>
   </UHeader>
@@ -206,15 +310,21 @@ watch(page, () => {
         size="xl"
         variant="solid"
         external
-        :to="loginUrl"
+        :to="publicLogin && remember ? loginUrl + '?remember=1' : loginUrl"
         trailing-icon="i-heroicons-arrow-right"
         >Continue with Google</UButton
       >
 
+      <UCheckbox
+        v-if="publicLogin"
+        v-model="remember"
+        class="mt-4"
+        label="Keep me signed in for 7 days"
+        description="Use only on a private device."
+      />
       <p class="text-xs text-muted mt-5">
-        Google sign-in shares your identity and email only. It grants no cloud
-        permissions. Open the sandbox after signing in to explore simulated
-        infrastructure.
+        Google shares your name, email and profile photo. Sign-in grants no
+        cloud permissions.
       </p>
     </UCard>
     <UAlert
@@ -225,7 +335,11 @@ watch(page, () => {
     />
     <UEmpty v-else role="status" title="Loading Iris…" variant="naked" />
   </UMain>
-  <SandboxWorkspace v-else-if="sandbox" :initial-view="sandboxDestination" :actor="qa ? 'google' : state.actor" />
+  <SandboxWorkspace
+    v-else-if="sandbox"
+    :initial-view="sandboxDestination"
+    :actor="qa ? 'google' : state.actor"
+  />
   <UDashboardGroup
     v-else
     :persistent="false"
@@ -261,12 +375,32 @@ watch(page, () => {
         Google Cloud
         <p class="mt-1 text-highlighted">notarydash · us-west1</p>
       </div>
+      <template #footer v-if="state.google"
+        ><UButton
+          icon="i-heroicons-command-line"
+          :aria-pressed="dev"
+          :variant="dev ? 'soft' : 'ghost'"
+          color="neutral"
+          @click="toggleDev"
+          >Dev</UButton
+        ></template
+      >
     </UDashboardSidebar>
     <UNavigationMenu
       v-else
       aria-label="Workspace"
       class="bg-white dark:bg-default border-b border-default px-4 sm:px-8 py-3"
     >
+      <template v-if="state.google" #list-trailing
+        ><UButton
+          icon="i-heroicons-command-line"
+          :aria-pressed="dev"
+          :variant="dev ? 'soft' : 'ghost'"
+          color="neutral"
+          @click="toggleDev"
+          >Dev</UButton
+        ></template
+      >
       <template #list-leading>
         <UDropdownMenu
           :items="items.map(({ ui, ...item }) => item)"
@@ -278,7 +412,11 @@ watch(page, () => {
             variant="outline"
             :icon="currentNav?.icon"
             trailing-icon="i-heroicons-chevron-down"
-            aria-label="Workspace navigation"
+            :aria-label="
+              [currentNav?.label, 'Workspace navigation']
+                .filter(Boolean)
+                .join(' · ')
+            "
           >
             {{ currentNav?.label }}
           </UButton>
@@ -328,20 +466,63 @@ watch(page, () => {
           @update:open="audioError = ''"
         />
         <div :key="page + state.actor" class="workspace-view">
-          <template v-if="page === 'overview'">
-            <LiveJobs v-if="state.google && !qa" class="mb-5" />
-            <UCard v-if="state.google" class="mb-5"
-              ><h2 class="text-xl font-semibold">
-                Explore the operations sandbox
-              </h2>
-              <p class="text-muted mt-2 mb-4">
-                Open the full console as QA Admin to explore the simulated
-                stack, or use the sandbox to choose a role and environment. Your
-                Google sign-in grants no cloud access.
-              </p>
-              <UButton to="#sandbox/compute" external variant="outline">Explore Compute</UButton>
-            </UCard>
-            <StackBoard v-else :state="state" @inspect="play('inspect')" />
+          <BuildPipeline v-if="state.google && page === 'builds'" />
+          <template v-else-if="page === 'overview'">
+            <template v-if="state.google">
+              <CloudRunInventory
+                :key="state.expires"
+                @inspect="play('inspect')"
+              />
+              <UButton
+                to="#builds"
+                external
+                variant="outline"
+                icon="i-heroicons-cube"
+                class="mb-5"
+                >View builds and triggers</UButton
+              >
+              <UCard v-if="dev" class="mb-5" :ui="{ body: 'space-y-5' }">
+                <div class="flex flex-wrap items-center gap-4">
+                  <div class="min-w-0 grow basis-72">
+                    <h2 class="text-xl font-semibold text-highlighted">
+                      Check your application
+                    </h2>
+                    <p class="mt-1.5 text-sm text-muted">
+                      See what's running, check a deployment or open the logs.
+                      The sandbox uses sample data.
+                    </p>
+                  </div>
+                  <UButton
+                    to="#sandbox"
+                    external
+                    size="lg"
+                    variant="solid"
+                    trailing-icon="i-heroicons-arrow-right"
+                    >Open sandbox</UButton
+                  >
+                </div>
+                <USeparator />
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <p class="text-sm text-muted">
+                    Test the full console with a simulated admin account.
+                  </p>
+                  <UButton
+                    variant="outline"
+                    color="neutral"
+                    :loading="busy"
+                    @click="switchQa(enterQa)"
+                    >Open QA as Admin</UButton
+                  >
+                </div>
+              </UCard>
+              <LiveJobs v-if="!qa" class="mb-5" />
+            </template>
+            <StackBoard
+              v-else
+              :state="state"
+              :can-view-compute="can('compute.read')"
+              @inspect="play('inspect')"
+            />
             <Releases
               v-if="can('releases.read')"
               compact

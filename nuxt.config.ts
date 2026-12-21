@@ -17,7 +17,18 @@ export default defineNuxtConfig({
     },
   },
   devServer: { host: "0.0.0.0", port: 4786 },
-  nitro: { preset: "node-listener", serveStatic: true },
+  nitro: {
+    preset: "node-listener",
+    serveStatic: true,
+    // In dev, Nitro can externalize the operations catalog and, when the
+    // project root is a symlink, the server modules themselves.
+    externals: {
+      inline: [
+        fileURLToPath(new URL("./operations/", import.meta.url)),
+        fileURLToPath(new URL("./server/", import.meta.url)),
+      ],
+    },
+  },
   serverHandlers: [
     "/healthz",
     "/api/**",
@@ -76,6 +87,8 @@ export default defineNuxtConfig({
           "users",
           "clock",
           "play",
+          "code-bracket",
+          "arrow-top-right-on-square",
           "cog-6-tooth",
           "chart-bar",
           "server-stack",

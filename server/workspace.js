@@ -84,6 +84,7 @@ export function createWorkspace({
         ...(signed
           ? {
               google: true,
+              account: signed.account,
               expires: signed.expires,
               users: [actor],
               sets,

@@ -2,6 +2,7 @@ import { useEventListener } from "@vueuse/core";
 import type { ConsoleState } from "~~/shared/console";
 const pages = [
   ["overview", "Overview", "squares-2x2"],
+  ["builds", "Builds", "cube", "builds.read"],
   ["services", "Compute", "server", "compute.read"],
   ["jobs", "Jobs", "command-line", "inventory.read"],
   ["monitoring", "Monitoring", "chart-bar", "metrics.read"],
@@ -15,14 +16,18 @@ const pages = [
 const current = () => location.hash.slice(1) || "overview";
 export function useWorkspaceNav(state: Ref<ConsoleState | null>) {
   const hash = ref(current());
+  const dev = ref(false);
   const entries = computed(() =>
-    pages.filter(
-      ([name, , , permission]) =>
-        !permission ||
-        state.value?.permissions.includes(permission) ||
-        (name === "access" && state.value?.google) ||
-        (name === "storage" &&
-          state.value?.permissions.includes("secrets.list")),
+    pages.filter(([name, , , permission]) =>
+      state.value?.google && name === "builds"
+        ? true
+        : state.value?.google && name === "access" && !dev.value
+          ? false
+          : !permission ||
+            state.value?.permissions.includes(permission) ||
+            (name === "access" && state.value?.google) ||
+            (name === "storage" &&
+              state.value?.permissions.includes("secrets.list")),
     ),
   );
   const active = computed(
@@ -53,9 +58,18 @@ export function useWorkspaceNav(state: Ref<ConsoleState | null>) {
     window.scrollTo(0, 0);
   });
   watch([state, hash], () => {
-    if (state.value && !["sandbox", "sandbox/compute", "sandbox/compute-settings", "sandbox/jobs"].includes(hash.value) && page.value !== hash.value)
+    if (
+      state.value &&
+      ![
+        "sandbox",
+        "sandbox/compute",
+        "sandbox/compute-settings",
+        "sandbox/jobs",
+      ].includes(hash.value) &&
+      page.value !== hash.value
+    )
       location.hash = "overview";
   });
   useHead({ title: () => title.value + " · Iris" });
-  return { page, title, items };
+  return { page, title, items, dev };
 }

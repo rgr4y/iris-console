@@ -2,7 +2,7 @@
 @import "@nuxt/ui";
 
 @theme {
-  --font-sans: 'Manrope', sans-serif;
+  --font-sans: 'Google Sans Flex Variable', sans-serif;
 }
 
 @layer base {

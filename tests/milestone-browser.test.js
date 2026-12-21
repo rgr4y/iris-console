@@ -5,7 +5,7 @@ import {
   monitorPage,
   startBrowser,
   startFixture,
-  verifyFormattedJson,
+  revealResourceJson,
 } from "./helpers/fixture.js";
 
 async function openSandbox(t, port, title, role = "Admin") {
@@ -44,7 +44,9 @@ async function openSandbox(t, port, title, role = "Admin") {
   await choose(page, "Simulation role", role);
   await choose(page, "Environment", /NotaryDash.*Development/);
   await choose(page, "Sandbox destination", new RegExp(" · " + title + "$"));
-  await page.getByRole("heading", { name: title, exact: true }).waitFor();
+  await page
+    .getByRole("heading", { name: title, exact: true, level: 2 })
+    .waitFor();
   return { page, errors, review, result, start, submit, dismiss };
 }
 
@@ -601,7 +603,7 @@ test("wildcard DNS changes clear tenant checks and warnings without losing the v
       .getByRole("button", { name: "Details", exact: true })
       .click();
     const details = page.getByRole("dialog", { name: "Details", exact: true });
-    const fields = await verifyFormattedJson(details);
+    const fields = await revealResourceJson(details);
     await page.keyboard.press("Escape");
     await details.waitFor({ state: "hidden" });
     return [
@@ -640,4 +642,210 @@ test("wildcard DNS changes clear tenant checks and warnings without losing the v
     "None",
   ]);
   assert.deepEqual(errors, []);
+});
+
+test("resource creation presets preserve scoped values and require explicit approval for sharing", async (t) => {
+  const { page, errors, review, start } = await openSandbox(
+    t,
+    49328,
+    "Worker pools",
+  );
+  const applies = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/lab/apply") {
+      applies.push(request.method());
+    }
+  });
+  const scope = page
+    .getByRole("heading", {
+      name: "NotaryDash / Development",
+      exact: true,
+    })
+    .locator("..");
+  const customize = review.getByRole("button", { name: "Customize settings" });
+  const reviewChange = review.getByRole("button", {
+    name: "Review change",
+    exact: true,
+  });
+  const confirm = review.getByRole("button", { name: "Confirm", exact: true });
+  const resourceSettings = review
+    .getByText("Resource settings", { exact: true })
+    .locator("..");
+  const expectCollapsedResources = async (defaults) => {
+    assert.equal(await customize.getAttribute("aria-expanded"), "false");
+    for (const [label, value] of Object.entries(defaults)) {
+      const term = resourceSettings
+        .locator("dt")
+        .and(resourceSettings.getByText(label, { exact: true }));
+      await term.waitFor({ timeout: 3000 });
+      const description = term.locator(
+        "xpath=following-sibling::*[1][self::dd]",
+      );
+      await description.waitFor({ timeout: 3000 });
+      assert.match(await description.innerText(), value);
+    }
+  };
+  const close = async () => {
+    await review.getByRole("button", { name: "Cancel", exact: true }).click();
+    await review.waitFor({ state: "hidden" });
+    assert.match(await scope.innerText(), /Current scope · Admin/);
+  };
+  const selectDestination = async (title) => {
+    await choose(page, "Sandbox destination", new RegExp(" · " + title + "$"));
+  };
+  const requestReview = async (action) => {
+    const [response] = await Promise.all([
+      page.waitForResponse((res) => {
+        const request = res.request();
+        return (
+          new URL(res.url()).pathname === "/api/lab/review" &&
+          request.postDataJSON().action === action
+        );
+      }),
+      reviewChange.click(),
+    ]);
+    assert.equal(response.status(), 200);
+    await confirm.waitFor();
+    const {
+      role,
+      scope: targetScope,
+      values,
+    } = response.request().postDataJSON();
+    assert.equal(role, "admin");
+    assert.equal(targetScope, "nd-dev");
+    return values;
+  };
+
+  await start("Add worker pool");
+  await customize.waitFor();
+  await review
+    .getByRole("textbox", { name: "Worker pool name" })
+    .fill("preset-worker");
+  await review
+    .getByRole("combobox", { name: "First process" })
+    .getByText("Laravel Horizon")
+    .waitFor();
+  assert.equal(
+    await review.getByRole("combobox", { name: "vCPU" }).isVisible(),
+    false,
+  );
+  assert.deepEqual(await requestReview("runtime-worker-create"), {
+    name: "preset-worker",
+    cpu: "2",
+    memory: "4096",
+    min: 1,
+    max: 2,
+    sleep: false,
+    outcome: "ok",
+    process: "horizon",
+  });
+  await close();
+  console.log("Reviewed a worker with its hidden resource presets intact");
+
+  await selectDestination("Databases");
+  await start("Create instance");
+  await review
+    .getByRole("textbox", { name: "Instance name" })
+    .fill("fixture-postgres");
+  await customize.click();
+  const minimum = review.getByRole("spinbutton", {
+    name: "Minimum compute units",
+  });
+  assert.equal(await minimum.isVisible(), false);
+  await choose(page, "Engine", "Serverless Postgres");
+  await minimum.fill("2");
+  await customize.click();
+  assert.equal(await minimum.isVisible(), false);
+  await customize.click();
+  assert.equal(await minimum.inputValue(), "2");
+  await customize.click();
+  const database = await requestReview("db-new");
+  assert.equal(database.engine, "Serverless Postgres");
+  assert.equal(database.minimum, 2);
+  assert.equal(database.maximum, 4);
+  await review.getByText("Private", { exact: true }).waitFor();
+  await review.getByText("7 days", { exact: true }).waitFor();
+  await close();
+  console.log(
+    "Reviewed Postgres with retained custom capacity and private access",
+  );
+
+  await selectDestination("Applications");
+  await page
+    .getByRole("button", { name: "Application setup", exact: true })
+    .click();
+  await start("Create environment");
+  await expectCollapsedResources({
+    Compute: /^Scale to zero$/i,
+    Database: /^New · scale to zero$/i,
+    Cache: /^New · scale to zero$/i,
+    Email: /^Disabled$/i,
+  });
+  const approval = review.getByRole("switch", {
+    name: "Approve shared dependencies",
+  });
+  assert.equal(await approval.isVisible(), false);
+  await customize.click();
+  await choose(page, "WebSockets", "Shared");
+  await customize.click();
+  await approval.waitFor();
+  assert.equal(await approval.getAttribute("aria-checked"), "false");
+  assert.equal(await reviewChange.isDisabled(), true);
+  await expectCollapsedResources({ WebSockets: /^Shared$/i });
+  await approval.click();
+  assert.equal(await reviewChange.isEnabled(), true);
+  await customize.click();
+  await choose(page, "Cache", "Shared with prefix");
+  await customize.click();
+  assert.equal(await approval.getAttribute("aria-checked"), "false");
+  assert.equal(await reviewChange.isDisabled(), true);
+  await approval.click();
+  const environment = await requestReview("new-stage");
+  assert.equal(environment.cache, "Shared with prefix");
+  assert.equal(environment.sockets, "Shared");
+  assert.equal(environment.database, "New · scale to zero");
+  assert.equal(environment.storage, "None");
+  assert.equal(environment.email, "Disabled");
+  assert.equal(environment.reuse, true);
+  await review.getByText(/Shared with Development.*sockets/i).waitFor();
+  await close();
+  console.log("Reviewed a shared environment after explicit approval");
+
+  await selectDestination("Deployments");
+  await start("Add preview automation");
+  await expectCollapsedResources({
+    Compute: /^Scale to zero$/i,
+    Database: /^New · scale to zero$/i,
+    Cache: /^New$/i,
+    Email: /^Disabled$/i,
+  });
+  assert.equal(
+    await review
+      .getByRole("switch", { name: "Delete on close", exact: true })
+      .getAttribute("aria-checked"),
+    "true",
+  );
+  assert.equal(
+    await review
+      .getByRole("combobox", { name: "Linked secret reference" })
+      .isVisible(),
+    false,
+  );
+  assert.equal(
+    await review
+      .getByRole("switch", { name: "Enable wildcard HTTPS" })
+      .isVisible(),
+    false,
+  );
+  const preview = await requestReview("create-preview-rule");
+  assert.equal(preview.secret, "none");
+  assert.equal(preview.wildcard, false);
+  assert.equal(preview.autoDelete, true);
+  assert.equal(preview.email, "disabled");
+  await close();
+  assert.deepEqual(applies, []);
+  assert.deepEqual(errors, []);
+  console.log(
+    "Reviewed a preview rule with isolation and teardown defaults intact and applied no changes",
+  );
 });

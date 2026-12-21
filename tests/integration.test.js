@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   startFixture,
+  revealResourceJson,
   verifyFormattedJson,
   startBrowser,
   monitorPage,
@@ -154,17 +155,20 @@ test("Mock Google resources, least privilege and browser flows", async (t) => {
       assert((await page.locator("svg.links path").count()) > 0);
     }
     await page
-      .getByRole("button", { name: "Data & services", exact: true })
+      .getByRole("button", { name: "Find a resource", exact: true })
       .click();
     await page.getByRole("menuitem", { name: "Storage buckets" }).click();
+    await revealResourceJson(page.getByRole("dialog"));
     await page
       .getByText("Local configuration only", { exact: false })
       .waitFor();
     await page.keyboard.press("Escape");
     await page.locator("[role=dialog]").waitFor({ state: "hidden" });
-    await page.getByRole("button", { name: /Database.*MySQL/ }).click();
-    await page.getByText("Resource JSON").waitFor();
-    await verifyFormattedJson(page.getByRole("dialog"));
+    await page
+      .getByRole("region", { name: "Application stack" })
+      .getByRole("button", { name: /^Database\b/ })
+      .click();
+    await revealResourceJson(page.getByRole("dialog"));
     await page
       .locator("[role=dialog] pre")
       .getByText(/MYSQL_8_4/)

@@ -44,6 +44,14 @@ Skill names and descriptions live in the repository's [Codex skill discovery pat
 4. Run `pnpm verify`. It repeats the checks and verifies local records in [docs/reviews](reviews). Review identities and fresh context rely on the coordinator. No branch protection or automatic deployment is configured.
 5. Update Notion with the result and leave acceptance to the owner. Capture screenshots only from disposable fixtures. Never put credentials, session data, or a live operator's account into a public artifact.
 
+## First interaction
+
+The signed-in Google identity grants no Cloud permissions. Sandbox roles are simulated, and consequential changes require review before applying. Choose **Open sandbox** to begin; **Open QA as Admin** is the separate test mode.
+
+- A new user chooses a role, then an **Environment** (use **Filter environments** if needed). Start with current status and the compact connected stack. Open a card or **Details** for a readable summary.
+- For daily operations, use the permission-filtered **Quick actions** to view logs, jobs, deployments or compute. **Application setup** is separate. New resource forms start with the existing defaults.
+- A developer can turn on **Show specifications** and open **Resource JSON** from the summary to inspect the formatted response. A frequent operator can use **Find a resource** to jump to a destination. Confirm the role and environment before reviewing an action.
+
 ## Optional sandbox walkthrough
 
 Use **Open sandbox → Admin → NotaryDash / Development**. Every change here stays in this browser session's sandbox. Use the separate QA console for the secret editor. The checks below require no Google job or provider action.
