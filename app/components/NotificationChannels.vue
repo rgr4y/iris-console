@@ -101,8 +101,13 @@ const ready = (type: Channel["type"]) => settings.value?.available[type];
         >Dry run</UBadge
       >
     </template>
-    <UAlert v-if="error" color="error" :title="error" />
-    <UAlert v-if="result" color="info" :title="result" />
+    <UAlert v-if="error" color="error" variant="subtle" :title="error" />
+    <UAlert
+      v-if="result"
+      :color="result.startsWith('Not sent') ? 'warning' : 'info'"
+      variant="subtle"
+      :title="result"
+    />
     <template v-if="settings">
       <p v-if="!settings.channels.length" class="text-sm text-muted">
         No channels yet. Add one below to get approval requests.

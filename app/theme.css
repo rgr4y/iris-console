@@ -174,9 +174,10 @@ html[data-motion="standard"] .iris-shimmer::after {
   --tint: inherit;
   background: light-dark(white, var(--ui-bg-muted));
 }
-/* Section headings take the accent; UEmpty's message (a header-slot title) stays neutral. */
+/* Section headings (h2/h3) take the accent; UEmpty's message (a header-slot title)
+   and component titles such as UAlert's stay neutral. */
 .tint
-  :is([data-slot="title"], h2, h3):not([data-slot="header"] > [data-slot="title"]) {
+  :is(h2, h3):not([data-slot="header"] > [data-slot="title"]) {
   display: flex;
   align-items: center;
   gap: 0.5rem;
