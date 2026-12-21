@@ -158,9 +158,12 @@ const routeItem = useRouteItem();
 watch(reviewing, (item) => (routeItem.value = item?.id ?? ""));
 watch(
   [routeItem, data],
-  () =>
-    (reviewing.value =
-      data.value?.requests.find((item) => item.id === routeItem.value) ?? null),
+  () => {
+    const item = data.value?.requests.find((entry) => entry.id === routeItem.value);
+    // review() loads the request's values; a refresh of the same item keeps the open draft.
+    if (!item) reviewing.value = null;
+    else if (reviewing.value?.id !== item.id) review(item);
+  },
   { immediate: true },
 );
 const note = ref("");
