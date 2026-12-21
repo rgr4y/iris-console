@@ -450,7 +450,6 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
     storage: "Inventory",
     access: "Access",
     audit: "Audit",
-    settings: "Settings",
   })) {
     const link = page
       .getByRole("navigation", { name: "Workspace" })
@@ -459,10 +458,16 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
     await link.waitFor();
     assert.ok(await link.isVisible(), name);
   }
-  await page
-    .getByRole("navigation", { name: "Workspace" })
-    .locator('a[href="#settings"]')
-    .click();
+  // QA has an account menu, so Profile opens from the name in it.
+  assert.equal(
+    await page
+      .getByRole("navigation", { name: "Workspace" })
+      .locator('a[href="#settings"]')
+      .count(),
+    0,
+  );
+  await page.getByRole("button", { name: "Account" }).click();
+  await page.locator('[role="menu"] a[href="#settings"]').click();
   await page.getByRole("button", { name: "Check fixture permissions" }).click();
   await page
     .getByRole("status")

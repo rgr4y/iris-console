@@ -24,7 +24,11 @@ const groups: [string, string[]][] = [
   ["", ["settings"]],
 ];
 const current = () => location.hash.slice(1) || "overview";
-export function useWorkspaceNav(state: Ref<ConsoleState | null>) {
+// With an account menu, Profile is reached from the name in it, not the sidebar.
+export function useWorkspaceNav(
+  state: Ref<ConsoleState | null>,
+  accountMenu: Ref<boolean>,
+) {
   const hash = ref(current());
   const dev = ref(false);
   const entries = computed(() =>
@@ -87,8 +91,10 @@ export function useWorkspaceNav(state: Ref<ConsoleState | null>) {
   const grouped = computed(() =>
     groups
       .map(([label, names]) => {
-        const members = items.value.filter((item) =>
-          names.includes(item.to.slice(1)),
+        const members = items.value.filter(
+          (item) =>
+            names.includes(item.to.slice(1)) &&
+            !(accountMenu.value && item.to === "#settings"),
         );
         return members.length && label
           ? [{ label, type: "label" as const }, ...members]

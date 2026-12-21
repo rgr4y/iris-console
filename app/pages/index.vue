@@ -23,7 +23,10 @@ const {
   logout,
   start,
 } = useConsoleSession(prepare);
-const { page, title, items, grouped, dev } = useWorkspaceNav(state);
+const { page, title, items, grouped, dev } = useWorkspaceNav(
+  state,
+  computed(() => Boolean(state.value?.google || qa.value)),
+);
 const { motion, preference } = useMotionPreference();
 const motionOptions = [
   { label: "Follow system", value: "system" },
@@ -114,8 +117,9 @@ const account = computed(() => {
 const accountItems = computed(() => [
   [
     {
-      type: "label" as const,
       label: account.value?.name || "Google account",
+      to: "#settings",
+      external: true,
       description: account.value?.email,
       avatar: {
         src: account.value?.picture,
