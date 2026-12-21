@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { localTime } from "~/utils/time.mjs";
+import { useIntervalFn, useNow } from "@vueuse/core";
+import { age, localTime } from "~/utils/time.mjs";
 type Item = {
   name: string;
   status: string;
@@ -77,6 +78,17 @@ function displayStatus(group: Group, item: Item) {
     ? "Warning"
     : item.status;
 }
+// Lane card's second line: instances, configured size or build time.
+function summary(group: Group, item: Item) {
+  if (group.kind === "services" || item.instances != null) return count(item);
+  const configured = item.details?.["Configured instances"];
+  if (group.kind === "workers" && configured != null)
+    return configured + " configured";
+  if (group.kind === "builds" && item.details?.Created)
+    return clock(String(item.details.Created));
+  return "";
+}
+const now = useNow({ scheduler: (cb) => useIntervalFn(cb, 5000) });
 function count(item: Item) {
   return item.instances == null
     ? "No recent count"
@@ -119,16 +131,18 @@ onMounted(refresh);
 onBeforeUnmount(() => controller.abort());
 </script>
 <template>
-  <section class="mb-6 min-w-0 space-y-4" aria-label="Compute inventory">
-    <div class="flex items-center justify-between flex-wrap gap-3">
+  <section class="mb-6 min-w-0" aria-label="Compute inventory">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h2 class="font-semibold text-lg text-highlighted">Compute</h2>
-        <p v-if="data?.checkedAt" class="text-sm text-muted">
-          {{ data.project }} · Read only · Checked {{ clock(data.checkedAt) }}
+        <h2 class="font-semibold text-highlighted">Compute</h2>
+        <p v-if="data?.checkedAt" class="mt-1 text-sm text-muted">
+          {{ data.project }} · Read only · Checked {{ clock(data.checkedAt) }} ·
+          {{ age(data.checkedAt, now.getTime()) }}
         </p>
       </div>
       <UButton
         variant="outline"
+        color="neutral"
         icon="i-heroicons-arrow-path"
         :loading="busy"
         @click="refresh"
@@ -145,47 +159,44 @@ onBeforeUnmount(() => controller.abort());
     />
     <div
       v-else-if="busy && !data"
-      class="grid gap-4 lg:grid-cols-3"
+      class="canvas"
       role="status"
       aria-label="Checking inventory"
     >
-      <USkeleton
-        v-for="group in groups"
-        :key="group.kind"
-        class="h-40 rounded-lg"
-      />
+      <div class="board">
+        <USkeleton
+          v-for="group in groups"
+          :key="group.kind"
+          class="h-40 rounded-xl"
+        />
+      </div>
     </div>
     <section
       v-for="region in data?.regions"
       :key="region.region"
-      class="inventory-grid rounded-xl border border-default p-2 sm:p-4"
+      class="canvas"
+      :aria-label="region.region"
     >
-      <h3 class="mb-3 flex items-center gap-2 text-sm font-medium">
-        <UIcon name="i-heroicons-globe-alt" />{{ region.region }}
+      <h3 class="flex items-center gap-2 region text-sm font-medium text-muted">
+        <UIcon name="i-heroicons-globe-alt" class="size-4" />{{ region.region }}
       </h3>
-      <div
-        class="grid items-start gap-4 grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))]"
-      >
-        <UCard
-          v-for="group in groups"
-          :key="group.kind"
-          class="min-w-0 bg-default"
-          :ui="{ header: 'p-4 sm:p-4', body: 'p-2 sm:p-2' }"
-        >
-          <template #header>
-            <div class="flex items-center gap-2">
-              <UIcon :name="group.icon" class="text-primary size-5" />
-              <h4 class="font-semibold text-highlighted">{{ group.title }}</h4>
-              <UBadge
-                v-if="region[group.kind]"
-                class="ms-auto"
-                color="neutral"
-                variant="subtle"
-                >{{ region[group.kind]?.length
-                }}{{ group.kind === "builds" ? " recent" : "" }}</UBadge
-              >
-            </div>
-          </template>
+      <div class="board">
+        <section v-for="group in groups" :key="group.kind" class="lane tint">
+          <h4
+            class="flex justify-between items-center text-sm font-medium mb-3 px-1"
+          >
+            <span class="flex items-center gap-2">
+              <UIcon :name="group.icon" class="size-4" />{{ group.title }}
+            </span>
+            <UBadge
+              v-if="region[group.kind]"
+              size="sm"
+              color="neutral"
+              variant="soft"
+              >{{ region[group.kind]?.length
+              }}{{ group.kind === "builds" ? " recent" : "" }}</UBadge
+            >
+          </h4>
           <UAlert
             v-if="region[group.failure] || !region[group.kind]"
             variant="subtle"
@@ -194,65 +205,54 @@ onBeforeUnmount(() => controller.abort());
           />
           <p
             v-else-if="!region[group.kind]?.length"
-            class="text-sm p-3 text-muted"
+            class="px-1 text-sm text-muted"
           >
             {{ group.empty }}
           </p>
-          <div v-else class="divide-y divide-default">
-            <div v-for="item in region[group.kind]" :key="item.name">
-              <UButton
-                block
-                :disabled="busy"
-                variant="ghost"
-                color="neutral"
-                class="justify-start text-start gap-2 px-2 py-3 whitespace-normal"
-                @click="
-                  inspect(item, group, region.region, $event.currentTarget)
-                "
-              >
-                <span class="min-w-0 grow">
-                  <span class="block wrap-anywhere text-highlighted">{{
-                    item.name
-                  }}</span>
-                  <span
-                    v-if="group.kind === 'services' || item.instances != null"
-                    class="mt-1 block text-muted font-normal text-xs"
-                    >{{ count(item) }}</span
-                  >
-                  <span
-                    v-else-if="
-                      group.kind === 'workers' &&
-                      item.details?.['Configured instances'] != null
-                    "
-                    class="mt-1 block text-muted font-normal text-xs"
-                    >{{ item.details["Configured instances"] }} configured</span
-                  >
-                  <span
-                    v-else-if="group.kind === 'builds' && item.details?.Created"
-                    class="mt-1 block text-muted font-normal text-xs"
-                    >{{ clock(String(item.details.Created)) }}</span
-                  >
-                </span>
-                <UBadge
-                  :color="tone(displayStatus(group, item))"
-                  variant="subtle"
-                  size="sm"
-                  >{{ displayStatus(group, item) }}</UBadge
+          <template v-else>
+            <UButton
+              v-for="item in region[group.kind]"
+              :key="item.name"
+              variant="ghost"
+              color="neutral"
+              class="node p-0 font-normal"
+              aria-haspopup="dialog"
+              :disabled="busy"
+              @click="inspect(item, group, region.region, $event.currentTarget)"
+            >
+              <span class="node-heading"
+                ><UIcon :name="group.icon" class="size-5 shrink-0" /><strong
+                  class="min-w-0 font-medium text-highlighted wrap-anywhere"
+                  >{{ item.name }}</strong
                 >
                 <UIcon
                   name="i-heroicons-chevron-right"
-                  class="text-muted size-4 shrink-0"
+                  class="ms-auto size-4 text-muted shrink-0"
                 />
-              </UButton>
-            </div>
-          </div>
+              </span>
+              <span class="node-state">
+                <span class="inline-flex items-center gap-1.5 select-none">
+                  <UChip
+                    standalone
+                    inset
+                    size="sm"
+                    :color="tone(displayStatus(group, item))"
+                    aria-hidden="true"
+                  /><span>{{ displayStatus(group, item) }}</span>
+                </span>
+                <span v-if="summary(group, item)" class="text-muted">{{
+                  summary(group, item)
+                }}</span>
+              </span>
+            </UButton>
+          </template>
           <p
             v-if="group.kind === 'services' && region.metricsUnavailable"
-            class="text-xs p-2 text-warning"
+            class="mt-3 px-1 text-xs text-warning"
           >
             Instance metrics unavailable
           </p>
-        </UCard>
+        </section>
       </div>
     </section>
   </section>
@@ -379,11 +379,95 @@ onBeforeUnmount(() => controller.abort());
 .detail-list dd {
   color: var(--ui-text-highlighted);
 }
-.inventory-grid {
+/* Same canvas, lanes and cards as StackBoard (simulation Overview). */
+.canvas {
+  border: 1px solid var(--ui-border-accented);
+  border-radius: calc(var(--ui-radius) * 2);
   background-image: radial-gradient(
     var(--ui-border-accented) 0.8px,
     transparent 0.9px
   );
   background-size: 16px 16px;
+  container-type: inline-size;
+}
+.canvas + .canvas {
+  margin-top: 1rem;
+}
+.region {
+  padding: 16px 20px 0;
+  margin-bottom: -8px;
+}
+.board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(280px, 1fr));
+  gap: 24px;
+  align-items: start;
+  padding: 20px;
+}
+.lane {
+  border-radius: 12px;
+  padding: 14px;
+}
+.lane h4,
+.node-heading > :first-child {
+  color: var(--tint);
+}
+.node {
+  display: block;
+  width: 100%;
+  background: white;
+  border: 1px solid var(--ui-border-accented);
+  border-radius: 9px;
+  box-shadow: 0 1px 2px #00000008;
+  text-align: left;
+  overflow: hidden;
+}
+.dark .node {
+  background: var(--ui-bg-muted);
+}
+.node:hover,
+.node:focus-visible {
+  border-color: var(--ui-primary);
+}
+.node + .node {
+  margin-top: 14px;
+}
+.node-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 14px 5px;
+  white-space: normal;
+  min-height: 44px;
+}
+.node-state {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 0.8125rem;
+  padding: 0 14px 12px;
+}
+@container (max-width: 939px) {
+  .region {
+    padding: 12px 12px 0;
+    margin-bottom: 0;
+  }
+  .board {
+    grid-template-columns: 1fr;
+    min-width: 0;
+    padding: 12px;
+    gap: 14px;
+  }
+  .lane {
+    padding: 10px;
+  }
+  .node-heading {
+    padding: 8px 10px 5px;
+  }
+  .node-state {
+    padding: 0 10px 10px;
+  }
 }
 </style>
