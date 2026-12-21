@@ -288,7 +288,7 @@ function review() {
               :color="
                 effective.has(row.original.permission) ? 'success' : 'neutral'
               "
-              variant="soft"
+              variant="subtle"
               >{{
                 effective.has(row.original.permission) ? "Allowed" : "No access"
               }}</UBadge
