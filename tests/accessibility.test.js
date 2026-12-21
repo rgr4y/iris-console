@@ -521,3 +521,43 @@ test("workspace navigation and IAM spacing fit across viewport widths", async (t
   }
   assert.deepEqual(errors, []);
 });
+test("the wide sidebar collapses to a labelled icon rail and remembers it", async (t) => {
+  const origin = await startFixture(t, 4792);
+  const browser = await startBrowser(t);
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 960 },
+    reducedMotion: "reduce",
+  });
+  const page = await context.newPage();
+  const errors = monitorPage(page);
+  await page.goto(origin + "/#jobs");
+  const nav = page.getByRole("navigation", { name: "Workspace" });
+  const sidebar = page.locator("#dashboard-sidebar-workspace");
+  const main = page.locator("main").first();
+  const panelWidth = () => main.evaluate((el) => el.getBoundingClientRect().width);
+  await nav.locator('[aria-current="page"][href="#jobs"]').waitFor();
+  const expandedWidth = await panelWidth();
+  assert.equal(Math.round((await sidebar.boundingBox()).width), 215);
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await page.getByRole("button", { name: "Expand sidebar" }).waitFor();
+  assert.equal(Math.round((await sidebar.boundingBox()).width), 68);
+  assert.equal(await sidebar.getByText("Built", { exact: false }).count(), 0);
+  assert.equal(await nav.getByText("Admin", { exact: true }).count(), 0);
+  assert.equal(
+    await nav.locator('a[href^="#"]').count(),
+    Object.keys(destinations).length,
+  );
+  // The panel only gains the rail's freed width; nothing else moves.
+  const grown = (await panelWidth()) - expandedWidth;
+  assert.ok(grown >= 0 && grown <= 215 - 68, "panel grew by " + grown);
+  await nav.locator('[href="#services"]').hover();
+  await page.getByRole("tooltip").getByText("Compute").waitFor();
+  await checkView(page, "collapsed sidebar");
+  await page.reload();
+  await page.getByRole("button", { name: "Expand sidebar" }).click();
+  await page.getByRole("button", { name: "Collapse sidebar" }).waitFor();
+  assert.equal(Math.round((await sidebar.boundingBox()).width), 215);
+  await page.reload();
+  await sidebar.getByText("Built", { exact: false }).waitFor();
+  assert.deepEqual(errors, []);
+});
