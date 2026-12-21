@@ -220,14 +220,6 @@ async function decide(decision: "approve" | "deny") {
     <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
       <div>
         <h2 class="text-base font-semibold">Secret change requests</h2>
-        <p class="text-sm text-muted">
-          Changes wait for approval. Approvers see config values; secret-tier
-          values show only a fingerprint.
-          <template v-if="live">
-            Approval writes a new Secret Manager version; rolling it out to
-            services is a separate release.
-          </template>
-        </p>
         <p v-if="data?.checkedAt" class="text-xs text-muted">
           Versions as of {{ when(data.checkedAt) }} ({{ age(data.checkedAt) }})
         </p>
