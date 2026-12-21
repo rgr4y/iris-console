@@ -412,42 +412,59 @@ watch(page, () => {
   </UMain>
   <UDashboardGroup
     v-else
-    :persistent="false"
+    storage="local"
     unit="px"
     class="static overflow-visible flex-col lg:flex-row min-h-[calc(100svh-60px)]"
   >
     <UDashboardSidebar
       v-if="wide"
+      id="workspace"
+      collapsible
+      :collapsed-size="68"
       :default-size="215"
       :min-size="215"
       :max-size="215"
       :toggle="false"
       :ui="{
         root: 'bg-white dark:bg-default min-h-0',
-        header: 'h-auto pt-6 pb-4 px-5',
-        body: 'px-4 gap-6 overflow-visible',
+        header:
+          'h-auto pt-6 pb-4 px-5 gap-2 in-data-[collapsed=true]:px-0 in-data-[collapsed=true]:justify-center',
+        body: 'px-4 gap-6 overflow-visible in-data-[collapsed=true]:px-3',
       }"
     >
-      <template #header>
-        <div>
+      <template #header="{ collapsed }">
+        <div v-if="!collapsed" class="flex-1 min-w-0">
           <p class="text-xs text-muted mb-1">Workspace</p>
           <strong class="text-base text-highlighted">NotaryDash</strong>
         </div>
+        <UDashboardSidebarCollapse />
       </template>
-      <UNavigationMenu
-        :items="grouped"
-        aria-label="Workspace"
-        orientation="vertical"
-        :ui="{ link: 'px-3 py-2.5 gap-3', list: 'space-y-1' }"
-      />
-      <USeparator />
-      <div class="text-xs text-muted px-1">
-        Google Cloud
-        <p class="mt-1 text-highlighted">notarydash · us-west1</p>
-        <p class="mt-3" :title="build.buildTime">
-          Built {{ builtAt }} · {{ build.buildCommit }}
-        </p>
-      </div>
+      <template #default="{ collapsed }">
+        <UNavigationMenu
+          :items="
+            collapsed
+              ? grouped.map((group) =>
+                  group.map((item) => ({ ...item, 'aria-label': item.label })),
+                )
+              : grouped
+          "
+          :collapsed="collapsed"
+          tooltip
+          aria-label="Workspace"
+          orientation="vertical"
+          :ui="{ link: 'px-3 py-2.5 gap-3', list: 'space-y-1' }"
+        />
+        <template v-if="!collapsed">
+          <USeparator />
+          <div class="text-xs text-muted px-1">
+            Google Cloud
+            <p class="mt-1 text-highlighted">notarydash · us-west1</p>
+            <p class="mt-3" :title="build.buildTime">
+              Built {{ builtAt }} · {{ build.buildCommit }}
+            </p>
+          </div>
+        </template>
+      </template>
     </UDashboardSidebar>
     <UNavigationMenu
       v-else

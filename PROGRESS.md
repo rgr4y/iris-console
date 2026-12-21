@@ -85,3 +85,9 @@
   - Jobs route renders `LiveJobs` in live sessions; Overview drops LiveJobs and the Dev card.
   - `useRouteItem()` binds drill-ins to the URL: builds (`#builds/<region>/<id>`), Cloud Run drawer (`#overview/<region>/<kind>/<name>`), request review (`#requests/<id>`).
 - Verification: typecheck, build (ui check); `tunnel.test.js` extended (live nav, refresh on every live route + drilled items, back/forward, QA refresh, Dev menu at 1400/390/320) passes; accessibility, build-browser, feedback, login, permission-help, secret-requests, stack-drilldown, integration, secret-versions, time, ui: 53/53. Full suite not run (coordinator).
+
+## 2026-12-21 — iris:sidebar: collapsible workspace sidebar
+
+- Outcome: the wide (lg+) sidebar collapses to a 68px icon rail via Nuxt UI's own `UDashboardSidebar collapsible` + `UDashboardSidebarCollapse` (header button, aria-label "Collapse/Expand sidebar", `aria-expanded`). Rail links get tooltips and an `aria-label` (Nuxt UI drops the visible label, which failed axe `link-name`). Group labels (Nuxt UI hides them itself) and the Google Cloud/Built footer are hidden when collapsed. State persists in localStorage key `dashboard-sidebar-workspace` (group `storage="local"`; width stays fixed at 215 via min=max). Mobile dropdown unchanged.
+- Changed: `app/pages/index.vue` (sidebar block), `tests/accessibility.test.js` (new rail test on port 4792: widths 215/68, panel only gains the freed width, tooltip, axe on the rail, reload keeps state both ways).
+- Verification: typecheck, build (ui check); accessibility + tunnel + feedback browser tests 12/12 under the shared lock. Full suite not run (coordinator).
