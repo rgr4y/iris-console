@@ -86,6 +86,8 @@ const data = shallowRef<Inventory>();
 const busy = ref(false);
 const error = ref("");
 const clock = (timestamp: string) => localTime(timestamp);
+const isTime = (value: unknown) =>
+  typeof value === "string" && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(value);
 const controller = new AbortController();
 async function refresh() {
   if (busy.value) return;
@@ -265,52 +267,76 @@ onBeforeUnmount(() => controller.abort());
   >
     <template #body>
       <div v-if="selected" class="space-y-5 text-sm">
-        <UCard variant="subtle">
-          <dl
-            class="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 wrap-anywhere"
-          >
-            <dt class="text-muted">Status</dt>
-            <dd>
-              <UBadge
-                :color="tone(displayStatus(selected.group, selected.item))"
-                variant="subtle"
-                >{{ displayStatus(selected.group, selected.item) }}</UBadge
-              >
-            </dd>
-            <template
+        <UCard variant="subtle" :ui="{ body: 'space-y-4' }">
+          <div class="flex flex-wrap items-center gap-2">
+            <UBadge
+              :color="tone(displayStatus(selected.group, selected.item))"
+              variant="subtle"
+              size="lg"
+              >{{ displayStatus(selected.group, selected.item) }}</UBadge
+            >
+            <span
               v-if="
                 displayStatus(selected.group, selected.item) !==
                 selected.item.status
               "
+              class="text-muted"
+              >Cloud Run reports
+              <span class="text-highlighted">{{
+                selected.item.status
+              }}</span></span
             >
-              <dt class="text-muted">Cloud Run status</dt>
-              <dd>{{ selected.item.status }}</dd>
-              <dt class="sr-only">Reason</dt>
-              <dd class="col-span-2 text-warning">
-                No worker instances are configured.
-              </dd>
-            </template>
+          </div>
+          <UAlert
+            v-if="
+              displayStatus(selected.group, selected.item) !==
+              selected.item.status
+            "
+            color="warning"
+            variant="subtle"
+            icon="i-heroicons-exclamation-triangle"
+            title="No worker instances are configured"
+            description="The pool is ready but runs nothing until its manual instance count is above 0."
+          />
+          <dl class="detail-list wrap-anywhere">
             <template v-if="selected.item.revision"
-              ><dt class="text-muted">Ready revision</dt>
-              <dd>{{ selected.item.revision }}</dd></template
+              ><dt>Ready revision</dt>
+              <dd class="font-mono text-xs">
+                {{ selected.item.revision }}
+              </dd></template
             >
             <template
               v-if="
                 selected.group.kind === 'services' ||
                 selected.item.instances != null
               "
-              ><dt class="text-muted">Instances</dt>
+              ><dt>Instances</dt>
               <dd>{{ count(selected.item) }}</dd></template
             >
             <template v-if="selected.item.sampledAt"
-              ><dt class="text-muted">Sampled</dt>
+              ><dt>Sampled</dt>
               <dd>{{ clock(selected.item.sampledAt) }}</dd></template
             >
             <template
               v-for="(value, label) in selected.item.details"
               :key="label"
-              ><dt class="text-muted">{{ label }}</dt>
-              <dd>{{ value }}</dd></template
+              ><dt>{{ label }}</dt>
+              <dd v-if="label === 'Secrets'" class="flex flex-wrap gap-1">
+                <UBadge
+                  v-for="name in String(value).split(', ')"
+                  :key="name"
+                  color="neutral"
+                  variant="outline"
+                  icon="i-heroicons-lock-closed"
+                  class="font-mono"
+                  >{{ name }}</UBadge
+                >
+              </dd>
+              <dd v-else-if="isTime(value)">{{ clock(String(value)) }}</dd>
+              <dd v-else-if="/^Image/.test(String(label))" class="font-mono text-xs">
+                {{ value }}
+              </dd>
+              <dd v-else>{{ value }}</dd></template
             >
           </dl>
         </UCard>
@@ -329,6 +355,30 @@ onBeforeUnmount(() => controller.abort());
   </USlideover>
 </template>
 <style scoped>
+/* Labels small and muted, values in the highlight colour, a hairline between rows. */
+.detail-list {
+  display: grid;
+  grid-template-columns: minmax(7rem, 2fr) minmax(0, 3fr);
+}
+.detail-list dt,
+.detail-list dd {
+  padding-block: 0.625rem;
+  border-top: 1px solid var(--ui-border);
+}
+.detail-list dt:first-of-type,
+.detail-list dd:first-of-type {
+  border-top: 0;
+}
+.detail-list dt {
+  padding-inline-end: 1rem;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--ui-text-muted);
+  align-self: baseline;
+}
+.detail-list dd {
+  color: var(--ui-text-highlighted);
+}
 .inventory-grid {
   background-image: radial-gradient(
     var(--ui-border-accented) 0.8px,

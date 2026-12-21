@@ -451,7 +451,7 @@ test("the authenticated account menu signs out without falling back to an admin"
   }
   await page.getByRole("button", { name: /scheduler/ }).click();
   const worker = page.getByRole("dialog");
-  await worker.getByText("No worker instances are configured.").waitFor();
+  await worker.getByText("No worker instances are configured").waitFor();
   await worker.getByText("Ready", { exact: true }).waitFor();
   await page.keyboard.press("Escape");
   await worker.waitFor({ state: "hidden" });
