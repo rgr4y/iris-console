@@ -29,7 +29,19 @@ mkdir -p "$STATE" "$ROOT/.local/releases"
 for file in "$CONFIG"/*.env; do
   mode=$(stat -f %Lp "$file" 2>/dev/null || stat -c %a "$file")
   [ "$mode" = 600 ] || die "$file must be mode 600 (is $mode)"
+  # Every line must be KEY=value; report only the line number, never content.
+  bad=$(grep -nvE '^[[:space:]]*($|#|[A-Za-z_][A-Za-z0-9_]*=)' "$file" | cut -d: -f1 | tr '\n' ' ' || true)
+  [ -z "$bad" ] || die "$file: line(s) ${bad% } are not KEY=value (content not shown)"
 done
+
+# Mask every env value before showing logs.
+redact() {
+  perl -e 'my @v; for my $f (@ARGV) { open my $h, "<", $f or next;
+      while (<$h>) { next unless /^\s*[A-Za-z_][A-Za-z0-9_]*=(.*)$/; my $x = $1;
+        $x =~ s/^\s*["\x27]?|["\x27]?\s*$//g; push @v, $x if length $x >= 6 } }
+    @v = sort { length $b <=> length $a } @v;
+    while (my $line = <STDIN>) { $line =~ s/\Q$_\E/[redacted]/g for @v; print $line }' "$CONFIG"/*.env
+}
 
 commit=$(git rev-parse --short HEAD)
 branch=$(git rev-parse --abbrev-ref HEAD)
@@ -39,7 +51,7 @@ say "checkout: $branch @ $commit$([ "$dirty" = 0 ] || echo " (+$dirty uncommitte
 say "installing dependencies"
 pnpm install --frozen-lockfile --silent
 say "building (ui check + nuxt build)"
-pnpm build > "$STATE/build.log" 2>&1 || { tail -20 "$STATE/build.log"; die "build failed, see $STATE/build.log"; }
+pnpm build > "$STATE/build.log" 2>&1 || { tail -20 "$STATE/build.log" | redact; die "build failed, see $STATE/build.log"; }
 
 release="$ROOT/.local/releases/$commit-$(date +%Y%m%d%H%M%S)"
 mkdir -p "$release"
@@ -105,7 +117,7 @@ if start "$release"; then
   say "healthy on :$PORT (pid $(cat "$STATE/origin.pid")), build $commit"
 else
   say "new release failed its health check; last errors:"
-  tail -5 "$STATE/origin.err" >&2 || true
+  tail -5 "$STATE/origin.err" | redact >&2 || true
   stop
   [ -n "$previous" ] || die "no previous release to roll back to"
   say "rolling back to ${previous#$ROOT/}"
