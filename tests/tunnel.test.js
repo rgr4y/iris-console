@@ -429,7 +429,9 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
   }
   await verifyOverviewEntry();
   await overviewSandbox.click();
-  const signedSandboxRole = page.getByRole("main").getByRole("combobox", {
+  const signedSandboxRole = page
+    .getByRole("dialog", { name: "Sandbox" })
+    .getByRole("combobox", {
     name: "Simulation role",
     exact: true,
   });
@@ -482,7 +484,9 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
     name: "Leave sandbox",
     exact: true,
   });
-  const sandboxRole = page.getByRole("main").getByRole("combobox", {
+  const sandboxRole = page
+    .getByRole("dialog", { name: "Sandbox" })
+    .getByRole("combobox", {
     name: "Simulation role",
     exact: true,
   });

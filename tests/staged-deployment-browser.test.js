@@ -17,7 +17,9 @@ test("saved deployment changes remain reviewable across sandbox destinations", a
   };
   const cancel = async () => {
     await button("Cancel").click();
-    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    await page
+      .locator('[role="dialog"]:not(.sandbox-window)')
+      .waitFor({ state: "hidden" });
   };
   const closeResult = async () => {
     const result = page.getByRole("dialog", { name: "Result" });

@@ -28,7 +28,11 @@ async function localPage(t, origin) {
 }
 
 function stackRegion(page) {
-  return page.getByRole("region", { name: "Application stack", exact: true });
+  // With the sandbox open, the page underneath can show a stack too; the
+  // sandbox window comes later in the document.
+  return page
+    .getByRole("region", { name: "Application stack", exact: true })
+    .last();
 }
 
 function stackCard(page, name) {
@@ -53,7 +57,8 @@ test("stack drill-down and clipboard stay in the selected operations sandbox", a
     });
   });
   const heading = (name) => page.getByRole("heading", { name, exact: true });
-  const dialog = page.getByRole("dialog");
+  // The sandbox window is itself a dialog; this means the ones opened inside it.
+  const dialog = page.locator('[role="dialog"]:not(.sandbox-window)');
   const applies = [];
   page.on("request", (request) => {
     if (new URL(request.url()).pathname === "/api/lab/apply") {
@@ -273,7 +278,8 @@ test("standalone stack links to Services and Audit formats scaling details", asy
 
   await page.goto(origin + "/#overview");
   await stackCard(page, "Application").click();
-  const dialog = page.getByRole("dialog");
+  // The sandbox window is itself a dialog; this means the ones opened inside it.
+  const dialog = page.locator('[role="dialog"]:not(.sandbox-window)');
   await revealResourceJson(dialog);
   const services = dialog.getByRole("link", {
     name: "View services",

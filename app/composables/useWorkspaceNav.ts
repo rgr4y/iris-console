@@ -24,12 +24,13 @@ const groups: [string, string[]][] = [
   ["", ["settings"]],
 ];
 const current = () => location.hash.slice(1) || "overview";
+const initial = () => (current().startsWith("sandbox") ? "overview" : current());
 // With an account menu, Profile is reached from the name in it, not the sidebar.
 export function useWorkspaceNav(
   state: Ref<ConsoleState | null>,
   accountMenu: Ref<boolean>,
 ) {
-  const hash = ref(current());
+  const hash = ref(initial());
   const dev = ref(false);
   const entries = computed(() =>
     pages.filter(([name, , , permission]) =>
@@ -70,21 +71,13 @@ export function useWorkspaceNav(
     })),
   );
   useEventListener(window, "hashchange", () => {
+    // The sandbox floats over whichever page was open.
+    if (current().startsWith("sandbox")) return;
     hash.value = current();
     window.scrollTo(0, 0);
   });
   watch([state, hash], () => {
-    if (
-      state.value &&
-      ![
-        "sandbox",
-        "sandbox/compute",
-        "sandbox/compute-settings",
-        "sandbox/jobs",
-      ].includes(hash.value) &&
-      page.value !== hash.value
-    )
-      location.hash = "overview";
+    if (state.value && page.value !== hash.value) location.hash = "overview";
   });
   useHead({ title: () => title.value + " · Iris" });
   // Sidebar and mobile menu: labelled groups, empty groups dropped.

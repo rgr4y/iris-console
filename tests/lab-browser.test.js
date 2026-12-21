@@ -28,7 +28,8 @@ test("sandbox supports keyboard search, review cancellation and navigation at 39
   });
   const button = (name) => page.getByRole("button", { name, exact: true });
   const heading = (name) => page.getByRole("heading", { name, exact: true });
-  const dialog = page.getByRole("dialog");
+  // The sandbox window is itself a dialog; this means the ones opened inside it.
+  const dialog = page.locator('[role="dialog"]:not(.sandbox-window)');
 
   await page.goto(origin + "/#admin");
   await heading("Project settings").waitFor();

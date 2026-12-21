@@ -2,7 +2,13 @@
 import { localTime } from "~/utils/time.mjs";
 import signalLight from "~/assets/iris.svg?url";
 import signalDark from "~/assets/iris-dark.svg?url";
-import { useEventListener, useMediaQuery } from "@vueuse/core";
+import {
+  useDraggable,
+  useEventListener,
+  useMediaQuery,
+  useWindowScroll,
+  useWindowSize,
+} from "@vueuse/core";
 import type { AccessPolicy, ConsoleChange } from "~~/shared/console";
 
 const build = useRuntimeConfig().public;
@@ -63,6 +69,41 @@ function toggleDev() {
   if (dev.value || page.value === "access") location.hash = "overview";
 }
 const wide = useMediaQuery("(min-width: 1024px)");
+// The sandbox floats over the workspace: dragged by its title bar on wide
+// screens, full screen below that. Position lasts for the page's lifetime.
+const sandboxTitle = useTemplateRef("sandboxTitle");
+const sandboxWindow = computed(() =>
+  sandboxTitle.value?.closest<HTMLElement>('[data-slot="content"]'),
+);
+const sandboxWidth = Math.min(1152, window.innerWidth - 64);
+const { x: sandboxX, y: sandboxY } = useDraggable(sandboxWindow, {
+  handle: () => sandboxWindow.value?.querySelector<HTMLElement>('[data-slot="header"]'),
+  initialValue: { x: (window.innerWidth - sandboxWidth) / 2, y: 80 },
+  preventDefault: true,
+  disabled: () => !wide.value,
+  // It may hang off an edge, but 120px of title bar stays on screen, below the app header.
+  onMove: (position) => {
+    const width = sandboxWindow.value?.offsetWidth ?? 0;
+    position.x = Math.min(Math.max(position.x, 120 - width), window.innerWidth - 120);
+    position.y = Math.min(Math.max(position.y, 64), window.innerHeight - 48);
+  },
+});
+// Narrow screens: full width under the header (two rows there, and it scrolls away).
+const { y: pageScroll } = useWindowScroll();
+const { width: viewportWidth } = useWindowSize();
+watchEffect(() => {
+  const element = sandboxWindow.value;
+  if (!element) return;
+  void pageScroll.value, viewportWidth.value;
+  const headerBottom =
+    document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
+  element.style.left = wide.value ? sandboxX.value + "px" : "";
+  element.style.top =
+    (wide.value ? sandboxY.value : Math.max(0, headerBottom)) + "px";
+});
+function closeSandbox() {
+  location.hash = sandboxReturn.value;
+}
 const reviewDialog = useTemplateRef("reviewDialog");
 const currentNav = computed(() => items.value.find((item) => item.active));
 
@@ -342,11 +383,6 @@ watch(page, () => {
     />
     <UEmpty v-else role="status" title="Loading Iris…" variant="naked" />
   </UMain>
-  <SandboxWorkspace
-    v-else-if="sandbox"
-    :initial-view="sandboxDestination"
-    :actor="qa ? 'google' : state.actor"
-  />
   <UDashboardGroup
     v-else
     :persistent="false"
@@ -681,4 +717,40 @@ watch(page, () => {
       @confirm="submit"
     />
   </UDashboardGroup>
+  <UModal
+    v-if="state"
+    :open="sandbox"
+    :modal="false"
+    :overlay="false"
+    :dismissible="false"
+    :transition="false"
+    fullscreen
+    title="Sandbox"
+    description="Sample data"
+    :content="{ onEscapeKeyDown: closeSandbox }"
+    :ui="{
+      content:
+        'sandbox-window lg:inset-auto lg:w-[min(72rem,calc(100vw-4rem))] lg:h-[calc(100svh-8rem)] lg:min-w-[32rem] lg:min-h-[20rem] lg:rounded-xl lg:shadow-2xl lg:ring lg:ring-default lg:resize lg:overflow-hidden',
+      header: 'min-h-0 py-2 sm:px-4 bg-elevated lg:cursor-move select-none',
+      title: 'flex items-center gap-2 text-sm',
+      description: 'mt-0 text-xs',
+      close: 'top-1.5 end-2',
+      body: 'p-0 sm:p-0 min-h-0',
+    }"
+    @update:open="(open) => open || closeSandbox()"
+  >
+    <template #title
+      ><span ref="sandboxTitle" class="contents"
+        ><UIcon name="i-heroicons-beaker" class="text-primary" />Sandbox</span
+      ></template
+    >
+    <template #body>
+      <SandboxWorkspace
+        as="div"
+        class="min-h-0"
+        :initial-view="sandboxDestination"
+        :actor="qa ? 'google' : state.actor"
+      />
+    </template>
+  </UModal>
 </template>

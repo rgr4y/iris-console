@@ -246,7 +246,9 @@ watch(
   () => view.value?.id,
   (to, from) => {
     if (!to || !from || action.value) return;
-    window.scrollTo({ top: 0, behavior: "instant" });
+    // The sandbox scrolls inside its window, not the page.
+    const pane = viewHeading.value?.closest('[data-slot="body"]') ?? window;
+    pane.scrollTo({ top: 0, behavior: "instant" });
     viewHeading.value?.focus({ preventScroll: true });
   },
   { flush: "post" },
@@ -425,6 +427,7 @@ async function loadScope() {
     updateRoles(result);
     viewId.value =
       result.views.find((v) => v.id === props.initialView)?.id ??
+      result.views.find((v) => v.id === restoringView)?.id ??
       result.views[0]?.id ??
       "";
     await nextTick();
@@ -564,12 +567,52 @@ useEventListener(window, "keydown", (event: KeyboardEvent) => {
     (event.metaKey || event.ctrlKey) &&
     event.key.toLowerCase() === "k" &&
     snapshot.value &&
-    !document.querySelector('[role="dialog"]')
+    !document.querySelector('[role="dialog"]:not(.sandbox-window)')
   ) {
     event.preventDefault();
     palette.value = true;
   }
 });
+// Role, environment and destination reopen as last used, per acting identity.
+// The server still decides access: a remembered role it refuses is forgotten.
+const memoryKey = () => "iris.sandbox." + props.actor;
+function remembered(): { role?: string; scope?: string; view?: string } {
+  try {
+    return JSON.parse(localStorage.getItem(memoryKey()) || "{}");
+  } catch {
+    return {};
+  }
+}
+watch([role, scope, viewId, snapshot], () => {
+  if (role.value)
+    localStorage.setItem(
+      memoryKey(),
+      JSON.stringify({
+        role: role.value,
+        scope: scope.value || undefined,
+        view: snapshot.value ? viewId.value : remembered().view,
+      }),
+    );
+});
+// Only reopening returns to the last destination; picking an environment starts at its first.
+let restoringView: string | undefined;
+async function restore() {
+  const saved = remembered();
+  if (!saved.role) return;
+  role.value = saved.role;
+  await loadContext();
+  if (!role.value || !context.value) {
+    localStorage.removeItem(memoryKey());
+    return;
+  }
+  if (saved.scope && scopes.value.some((s) => s.id === saved.scope)) {
+    scope.value = saved.scope;
+    restoringView = saved.view;
+    await loadScope();
+    restoringView = undefined;
+  }
+}
+onMounted(restore);
 watch(
   () => props.actor,
   () => {
@@ -579,6 +622,7 @@ watch(
     organization.value = "";
     context.value = null;
     resetSelection();
+    restore();
   },
 );
 </script>

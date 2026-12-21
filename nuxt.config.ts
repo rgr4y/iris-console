@@ -89,6 +89,7 @@ export default defineNuxtConfig({
         ...[
           "speaker-wave",
           "speaker-x-mark",
+          "beaker",
           "lock-closed",
           "check-circle",
           "squares-2x2",
