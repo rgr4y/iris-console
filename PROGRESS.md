@@ -31,3 +31,10 @@
 
 - Outcome: label/control rows in Project settings and Interface feedback sit in a `max-w-2xl` column, so controls stay next to their labels on wide screens. The `USeparator`s between rows blended into the tint and are replaced with `space-y-6`. The Notifications add-channel form stays full width (four dense inputs).
 - Verification: viewed light and dark at 1440px and at 375px; ui check, typecheck, settings browser tests 18/18.
+
+## 2026-12-21 — Menu focus ring and section heading accents
+
+- Root cause (clipped ring in the Motion dropdown): the global `:focus-visible` outline in `app/theme.css` was unlayered, so it beat Nuxt UI's layered `outline-none` on listbox/menu options and drew a 2px-offset ring that the menu's rounded corners clipped.
+- Outcome: the rule moved into `@layer base`; components with their own focus state (Nuxt's `data-highlighted` background) keep it, plain elements still get the ring. Accent heading rule now covers `h3` (sandbox `SandboxSection` titles) and skips `[data-slot="header"] > [data-slot="title"]`, i.e. `UEmpty` messages, which had turned sky blue.
+- Verification: keyboard-highlighted option shows no outline (computed `outline-style: none`); sandbox Network › Registration and Requests empty states viewed; ui check and typecheck pass. Full suite: 303/311 with all 8 failures `Fixture server terminated during startup` / `EADDRINUSE`; serial re-run still collided (another session's suite on the same fixed ports, plus my preview servers on 4800–4804, which tests also use). Not yet re-run clean.
+- Follow-up: previews on 127.0.0.1:4899 to stay off test ports. Faint active-option highlight and the Chat ID label wrap (~1200px) are still open.
