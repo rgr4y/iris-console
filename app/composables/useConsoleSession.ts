@@ -22,6 +22,7 @@ export function useConsoleSession(
     locked.value = true;
     state.value = null;
     qa.value = false;
+    lastActor.clearQa();
     error.value = "Your Google session expired. Sign in again.";
   }
   function failed(cause: unknown) {
@@ -29,6 +30,7 @@ export function useConsoleSession(
       if (state.value?.google || qa.value) {
         locked.value = true;
         qa.value = false;
+        lastActor.clearQa();
       }
       state.value = null;
     }
@@ -43,7 +45,8 @@ export function useConsoleSession(
       if (!snapshot.expires || snapshot.expires <= Date.now()) return expire();
       expiry = setTimeout(expire, snapshot.expires - Date.now());
     }
-    if (!qa.value) lastActor.save(actor);
+    if (qa.value) lastActor.saveQa(actor);
+    else lastActor.save(actor);
     state.value = { ...snapshot, loadedAt: new Date().toISOString() };
   }
   async function perform(work: () => Promise<void>, onFailure?: () => void) {
@@ -94,6 +97,7 @@ export function useConsoleSession(
       if (!response.ok) throw Error("Could not sign out. Retry.");
       clearTimeout(expiry);
       qa.value = false;
+      lastActor.clearQa();
       state.value = null;
       locked.value = true;
       location.hash = "overview";
@@ -108,11 +112,13 @@ export function useConsoleSession(
       },
       () => {
         qa.value = false;
+        lastActor.clearQa();
       },
     );
   const exitQa = () =>
     perform(async () => {
       qa.value = false;
+      lastActor.clearQa();
       await loadActor("google");
       location.hash = "overview";
     });
@@ -137,6 +143,12 @@ export function useConsoleSession(
         return;
       }
       if (!signedIn && lastActor.read() === "google") return expire();
+      // A reload in QA stays in QA, on the same role and route.
+      const qaActor = signedIn && lastActor.readQa();
+      if (qaActor) {
+        qa.value = true;
+        return await loadActor(qaActor);
+      }
       await loadActor(signedIn ? "google" : (lastActor.read() ?? "admin"));
     });
   onMounted(start);
@@ -162,5 +174,8 @@ function useSessionStorageActor() {
   return {
     read: () => sessionStorage.getItem("demo"),
     save: (actor: string) => sessionStorage.setItem("demo", actor),
+    readQa: () => sessionStorage.getItem("qa"),
+    saveQa: (actor: string) => sessionStorage.setItem("qa", actor),
+    clearQa: () => sessionStorage.removeItem("qa"),
   };
 }

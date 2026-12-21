@@ -29,7 +29,7 @@ const {
   logout,
   start,
 } = useConsoleSession(prepare);
-const { page, title, items, grouped, dev } = useWorkspaceNav(
+const { page, title, items, grouped, crumbs } = useWorkspaceNav(
   state,
   computed(() => Boolean(state.value?.google || qa.value)),
 );
@@ -64,10 +64,6 @@ useEventListener(window, "hashchange", (event) => {
   sandbox.value = sandboxHashes.includes(location.hash);
   sandboxDestination.value = location.hash.split("/")[1];
 });
-function toggleDev() {
-  dev.value = !dev.value;
-  if (dev.value || page.value === "access") location.hash = "overview";
-}
 const wide = useMediaQuery("(min-width: 1024px)");
 // The sandbox floats over the workspace: dragged by its title bar on wide
 // screens, full screen below that. Position lasts for the page's lifetime.
@@ -200,11 +196,6 @@ const accountItems = computed(() => [
     },
   ],
 ]);
-const mode = computed(() =>
-  state.value?.google || state.value?.iamMode === "google"
-    ? "Google sign-in"
-    : "Simulation",
-);
 function act(input: ConsoleChange) {
   reviewDialog.value?.review(input);
 }
@@ -237,21 +228,68 @@ watch(page, () => {
       </ULink>
     </template>
     <template #right>
-      <UBadge
-        v-if="state"
-        color="neutral"
-        variant="soft"
-        class="inline-flex me-1"
-        >{{ sandbox ? "Simulation" : mode }}</UBadge
+      <!-- Google sessions: everything simulated sits in the Dev menu. -->
+      <UPopover
+        v-if="state.google || qa"
+        :content="{ align: 'end' }"
+        :ui="{
+          // Above the floating sandbox window, which it controls.
+          content: 'z-[60] w-72 max-w-[calc(100vw-1.5rem)] p-3 space-y-3',
+        }"
       >
-      <div
-        v-if="qa || (!state.google && !sandbox)"
-        class="flex flex-wrap items-center gap-2 max-sm:order-last max-sm:basis-full"
-      >
+        <UButton
+          icon="i-heroicons-command-line"
+          :variant="qa || sandbox ? 'soft' : 'ghost'"
+          color="neutral"
+          trailing-icon="i-heroicons-chevron-down"
+          >Dev</UButton
+        >
+        <template #content>
+          <p class="text-xs text-muted">
+            Sample data only. Nothing here touches Google Cloud.
+          </p>
+          <USelect
+            v-if="qa && !sandbox"
+            aria-label="Simulation role"
+            class="w-full"
+            :model-value="state.actor"
+            :items="state.identities"
+            value-key="id"
+            label-key="name"
+            :disabled="busy"
+            @update:model-value="refresh"
+          />
+          <UButton
+            block
+            :to="sandbox ? sandboxReturn : '#sandbox'"
+            external
+            variant="outline"
+            icon="i-heroicons-beaker"
+            >{{ sandbox ? "Leave sandbox" : "Open sandbox" }}</UButton
+          >
+          <UButton
+            v-if="qa"
+            block
+            :loading="busy"
+            @click="switchQa(exitQa)"
+            >Exit QA</UButton
+          >
+          <UButton
+            v-else
+            block
+            color="neutral"
+            variant="outline"
+            :loading="busy"
+            @click="switchQa(enterQa)"
+            >Open QA as Admin</UButton
+          >
+        </template>
+      </UPopover>
+      <template v-else>
         <USelect
-          v-if="state && !state.google && !sandbox"
-          :aria-label="qa ? 'Simulation role' : 'Demo identity'"
-          class="min-w-0 max-sm:flex-1 max-sm:min-w-36 sm:w-44"
+          v-if="!sandbox"
+          aria-label="Demo identity"
+          class="min-w-0 max-sm:order-last max-sm:flex-1 max-sm:min-w-36 sm:w-44"
           :model-value="state.actor"
           :items="state.identities"
           value-key="id"
@@ -260,24 +298,12 @@ watch(page, () => {
           @update:model-value="refresh"
         />
         <UButton
-          v-if="state.google"
-          color="neutral"
-          variant="ghost"
-          :loading="busy"
-          @click="switchQa(enterQa)"
-          >Open QA as Admin</UButton
+          :to="sandbox ? sandboxReturn : '#sandbox'"
+          external
+          variant="outline"
+          >{{ sandbox ? "Leave sandbox" : "Open sandbox" }}</UButton
         >
-        <UButton v-if="qa" :loading="busy" @click="switchQa(exitQa)"
-          >Exit QA</UButton
-        >
-      </div>
-      <UButton
-        v-if="sandbox || !state.google"
-        :to="sandbox ? sandboxReturn : '#sandbox'"
-        external
-        variant="outline"
-        >{{ sandbox ? "Leave sandbox" : "Open sandbox" }}</UButton
-      >
+      </template>
       <div class="flex items-center gap-1 max-sm:ms-auto">
         <UTooltip v-if="!sandbox" text="Refresh">
           <UButton
@@ -422,32 +448,12 @@ watch(page, () => {
           Built {{ builtAt }} · {{ build.buildCommit }}
         </p>
       </div>
-      <template #footer v-if="state.google"
-        ><UButton
-          icon="i-heroicons-command-line"
-          :aria-pressed="dev"
-          :variant="dev ? 'soft' : 'ghost'"
-          color="neutral"
-          @click="toggleDev"
-          >Dev</UButton
-        ></template
-      >
     </UDashboardSidebar>
     <UNavigationMenu
       v-else
       aria-label="Workspace"
       class="bg-white dark:bg-default border-b border-default px-4 sm:px-8 py-3"
     >
-      <template v-if="state.google" #list-trailing
-        ><UButton
-          icon="i-heroicons-command-line"
-          :aria-pressed="dev"
-          :variant="dev ? 'soft' : 'ghost'"
-          color="neutral"
-          @click="toggleDev"
-          >Dev</UButton
-        ></template
-      >
       <template #list-leading>
         <UDropdownMenu
           :items="
@@ -479,6 +485,7 @@ watch(page, () => {
     </UNavigationMenu>
     <UDashboardPanel class="min-h-0">
       <UMain class="min-w-0 w-full max-w-[1350px] mx-auto p-4 sm:p-8 xl:px-11">
+        <UBreadcrumb :items="crumbs" class="mb-4" />
         <UPageHeader
           :ui="{
             root: 'pt-0 pb-6 border-none',
@@ -521,6 +528,7 @@ watch(page, () => {
         />
         <div :key="page + state.actor" class="workspace-view">
           <BuildPipeline v-if="state.google && page === 'builds'" />
+          <LiveJobs v-else-if="state.google && page === 'jobs'" />
           <template v-else-if="page === 'overview'">
             <template v-if="state.google">
               <CloudRunInventory
@@ -535,41 +543,6 @@ watch(page, () => {
                 class="mb-5"
                 >View builds and triggers</UButton
               >
-              <UCard v-if="dev" class="mb-5" :ui="{ body: 'space-y-5' }">
-                <div class="flex flex-wrap items-center gap-4">
-                  <div class="min-w-0 grow basis-72">
-                    <h2 class="text-xl font-semibold text-highlighted">
-                      Check your application
-                    </h2>
-                    <p class="mt-1.5 text-sm text-muted">
-                      See what's running, check a deployment or open the logs.
-                      The sandbox uses sample data.
-                    </p>
-                  </div>
-                  <UButton
-                    to="#sandbox"
-                    external
-                    size="lg"
-                    variant="solid"
-                    trailing-icon="i-heroicons-arrow-right"
-                    >Open sandbox</UButton
-                  >
-                </div>
-                <USeparator />
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <p class="text-sm text-muted">
-                    Test the full console with a simulated admin account.
-                  </p>
-                  <UButton
-                    variant="outline"
-                    color="neutral"
-                    :loading="busy"
-                    @click="switchQa(enterQa)"
-                    >Open QA as Admin</UButton
-                  >
-                </div>
-              </UCard>
-              <LiveJobs v-if="!qa" class="mb-5" />
             </template>
             <StackBoard
               v-else
