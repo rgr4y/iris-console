@@ -4,15 +4,15 @@ import { useIntervalFn, useNow } from "@vueuse/core";
 const labels = {
   "notarydash-migrate": [
     "Run migration",
-    "Apply pending Laravel database migrations. This may change production data and schema.",
+    "Apply pending migrations. Changes prod schema.",
   ],
   "notarydash-artisan-up": [
     "Leave maintenance mode",
-    "Take Laravel out of maintenance mode so the application can serve requests.",
+    "Bring the app out of maintenance.",
   ],
   "notarydash-artisan-down": [
     "Enter maintenance mode",
-    "Put Laravel into maintenance mode. Users may lose access to the application.",
+    "Put the app in maintenance. Users lose access.",
   ],
 } as const;
 type Job = keyof typeof labels;
@@ -200,7 +200,7 @@ onBeforeUnmount(() => {
           <div class="flex justify-between items-start gap-2">
             <div>
               <p class="font-semibold">{{ copy[0] }}</p>
-              <code class="text-xs break-all">{{ id }}</code>
+              <code class="text-xl break-all">{{ id }}</code>
             </div>
             <UButton
               color="warning"

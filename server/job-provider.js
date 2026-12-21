@@ -88,10 +88,16 @@ export function createJobProvider(request = googleRequest, env = process.env) {
         fail(502, "Job target mismatch");
       const last = data.latestCreatedExecution;
       if (!last?.name) return null;
-      if (!validChild(last.name, "jobs/" + job + "/executions", /^[a-z0-9-]+$/))
+      // The v2 job resource gives the execution's short name (e.g. "<job>-j62p2"), not its full path.
+      const execution = last.name.includes("/")
+        ? last.name
+        : /^[a-z0-9-]+$/.test(last.name) && last.name.startsWith(job + "-")
+          ? data.name + "/executions/" + last.name
+          : "";
+      if (!validChild(execution, "jobs/" + job + "/executions", /^[a-z0-9-]+$/))
         fail(502, "Execution target mismatch");
       return {
-        execution: last.name,
+        execution,
         createdAt: last.createTime ?? null,
         completedAt: last.completionTime ?? null,
         state:

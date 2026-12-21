@@ -94,6 +94,30 @@ test("reads the last execution of an allowlisted job only", async () => {
     state: "failed",
   });
   await assert.rejects(api.latest("other"), { code: 404 });
+  // Real Cloud Run v2 shape: latestCreatedExecution.name is the short execution name.
+  const short = createJobProvider(
+    async () => ({
+      name: base + "/jobs/" + job,
+      latestCreatedExecution: {
+        name: job + "-j62p2",
+        createTime: "2026-12-21T08:03:01Z",
+        completionTime: "2026-12-21T08:03:26Z",
+        completionStatus: "EXECUTION_SUCCEEDED",
+      },
+    }),
+    env,
+  );
+  assert.deepEqual(await short.latest(job), {
+    execution: base + "/jobs/" + job + "/executions/" + job + "-j62p2",
+    createdAt: "2026-12-21T08:03:01Z",
+    completedAt: "2026-12-21T08:03:26Z",
+    state: "succeeded",
+  });
+  const foreign = createJobProvider(
+    async () => ({ name: base + "/jobs/" + job, latestCreatedExecution: { name: "other-job-x1" } }),
+    env,
+  );
+  await assert.rejects(foreign.latest(job), { code: 502 });
   const never = createJobProvider(async () => ({ name: base + "/jobs/" + job }), env);
   assert.equal(await never.latest(job), null);
   const wrong = createJobProvider(
