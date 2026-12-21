@@ -540,7 +540,7 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
   // List: every job with its last execution (zoned time) and an Execute button.
   const lastMigrate = page.getByTestId("last-notarydash-migrate");
   await lastMigrate.getByText("notarydash-migrate-old01").waitFor();
-  assert.match(await lastMigrate.innerText(), /succeeded/);
+  assert.match(await lastMigrate.innerText(), /succeeded/i);
   assert.match(
     await lastMigrate.innerText(),
     /:\d{2}( [AP]M)? (UTC|GMT[+-]?\d*|[A-Z]{3,5})\b/,

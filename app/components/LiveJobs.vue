@@ -38,6 +38,26 @@ type Snapshot = {
   jobs: { id: string; allowed: boolean; latest?: Latest | null }[];
   history: Run[];
 };
+const jobColumns = [
+  { accessorKey: "id", header: "Job" },
+  { id: "status", header: "Last execution" },
+  { id: "when", header: "" },
+  { id: "region", header: "Region" },
+  { id: "actions", header: "" },
+];
+const jobIcon: Record<Job, string> = {
+  "notarydash-migrate": "i-heroicons-circle-stack",
+  "notarydash-artisan-up": "i-heroicons-arrow-up-circle",
+  "notarydash-artisan-down": "i-heroicons-pause-circle",
+};
+const stateIcon = (state: string) =>
+  state === "succeeded"
+    ? "i-heroicons-check-circle-solid"
+    : state === "failed"
+      ? "i-heroicons-x-circle-solid"
+      : state === "cancelled" || state === "unknown"
+        ? "i-heroicons-exclamation-circle-solid"
+        : "i-heroicons-arrow-path";
 const POLL_MS = 7000;
 const terminal = ["succeeded", "failed", "cancelled"];
 const stateColor = (state: string) =>
@@ -194,51 +214,83 @@ onBeforeUnmount(() => {
       </div>
     </div>
     <UAlert v-if="error" color="warning" :title="error" class="my-3" />
-    <div class="grid gap-3 my-4 md:grid-cols-3">
-      <UCard v-for="(copy, id) in labels" :key="id" variant="subtle">
-        <div class="space-y-2">
-          <div class="flex justify-between items-start gap-2">
-            <div>
-              <p class="font-semibold">{{ copy[0] }}</p>
-              <code class="text-xs break-all">{{ id }}</code>
-            </div>
-            <UButton
-              color="warning"
-              :aria-label="'Execute ' + id"
-              :disabled="busy || jobInfo(id)?.allowed !== true"
-              @click="review(id)"
-              >Execute</UButton
-            >
-          </div>
-          <p class="text-sm text-muted">{{ copy[1] }}</p>
-          <p
-            v-if="data && jobInfo(id)?.allowed !== true"
-            class="text-sm text-error"
+    <UTable
+      class="iris-table jobs-table my-4"
+      :data="Object.keys(labels).map((id) => ({ id: id as Job }))"
+      :columns="jobColumns"
+      :get-row-id="(row) => row.id"
+    >
+      <template #id-cell="{ row: { original: { id } } }">
+        <div class="flex items-center gap-3">
+          <span
+            class="grid place-items-center size-9 shrink-0 rounded-lg bg-elevated ring ring-default"
           >
-            No run access for this job.
-          </p>
-          <div class="text-sm" :data-testid="'last-' + id">
-            <span class="text-muted">Last execution: </span>
-            <template v-if="jobInfo(id)?.latest">
-              <UBadge
-                :color="stateColor(jobInfo(id)!.latest!.state)"
-                variant="subtle"
-                >{{ jobInfo(id)!.latest!.state }}</UBadge
-              >
-              {{ localTime(jobInfo(id)!.latest!.createdAt) }}
-              <ULink
-                :to="consoleUrl(jobInfo(id)!.latest!.execution)"
-                target="_blank"
-                class="underline"
-                >{{ jobInfo(id)!.latest!.execution.split("/").pop() }}</ULink
-              >
-            </template>
-            <span v-else-if="jobInfo(id)?.latest === null">Never run</span>
-            <span v-else>Unavailable</span>
+            <UIcon :name="jobIcon[id]" class="size-5 text-muted" />
+          </span>
+          <div class="min-w-0">
+            <p class="font-medium text-highlighted">{{ id }}</p>
+            <p class="text-sm text-muted whitespace-normal">
+              {{ labels[id][0] }} · {{ labels[id][1] }}
+            </p>
+            <p
+              v-if="data && jobInfo(id)?.allowed !== true"
+              class="text-xs text-error"
+            >
+              No run access for this job.
+            </p>
           </div>
         </div>
-      </UCard>
-    </div>
+      </template>
+      <template #status-cell="{ row: { original: { id } } }">
+        <div :data-testid="'last-' + id" class="text-sm">
+          <template v-if="jobInfo(id)?.latest">
+            <div class="flex items-center gap-1.5">
+              <UIcon
+                :name="stateIcon(jobInfo(id)!.latest!.state)"
+                class="size-5"
+                :class="'text-' + stateColor(jobInfo(id)!.latest!.state)"
+              />
+              <span class="capitalize-first">{{ jobInfo(id)!.latest!.state }}</span>
+            </div>
+            <ULink
+              :to="consoleUrl(jobInfo(id)!.latest!.execution)"
+              target="_blank"
+              class="text-xs text-muted hover:underline"
+              >{{ jobInfo(id)!.latest!.execution.split("/").pop() }}</ULink
+            >
+            <p class="text-xs text-muted">
+              {{ localTime(jobInfo(id)!.latest!.createdAt) }}
+            </p>
+          </template>
+          <span v-else-if="jobInfo(id)?.latest === null" class="text-muted"
+            >Never run</span
+          >
+          <span v-else class="text-muted">Unavailable</span>
+        </div>
+      </template>
+      <template #when-cell="{ row: { original: { id } } }">
+        <span v-if="jobInfo(id)?.latest?.createdAt" class="text-sm">
+          {{ age(jobInfo(id)!.latest!.createdAt, now.getTime()) }}
+        </span>
+      </template>
+      <template #region-cell>
+        <span class="text-sm text-muted">us-west1</span>
+      </template>
+      <template #actions-header><span class="sr-only">Actions</span></template>
+      <template #actions-cell="{ row: { original: { id } } }">
+        <div class="flex justify-end">
+          <UButton
+            icon="i-heroicons-play"
+            color="neutral"
+            variant="outline"
+            :aria-label="'Execute ' + id"
+            :disabled="busy || jobInfo(id)?.allowed !== true"
+            @click="review(id)"
+            >Execute</UButton
+          >
+        </div>
+      </template>
+    </UTable>
     <UAlert
       v-if="activeRun"
       class="mb-4"
@@ -353,3 +405,12 @@ onBeforeUnmount(() => {
     >
   </UCard>
 </template>
+
+<style scoped>
+.capitalize-first {
+  display: inline-block;
+}
+.capitalize-first::first-letter {
+  text-transform: uppercase;
+}
+</style>
