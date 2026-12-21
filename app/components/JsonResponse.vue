@@ -47,14 +47,30 @@ const tokens = computed(() => {
 });
 </script>
 <template>
-  <div v-if="copy" class="mb-3">
-    <UButton variant="outline" @click="copyJson">Copy JSON</UButton>
-    <p role="status" :class="{ 'sr-only': !status }">{{ status }}</p>
+  <div class="relative">
+    <template v-if="copy">
+      <UButton
+        :icon="
+          status === 'JSON copied'
+            ? 'i-heroicons-clipboard-document-check'
+            : 'i-heroicons-clipboard'
+        "
+        aria-label="Copy JSON"
+        :title="status || 'Copy JSON'"
+        color="neutral"
+        variant="ghost"
+        size="sm"
+        class="json-copy absolute top-2 right-2"
+        @click="copyJson"
+      />
+      <p role="status" class="sr-only">{{ status }}</p>
+    </template>
+    <pre
+      class="json-response"
+      :class="{ 'pe-12': copy }"
+      aria-label="Formatted JSON response"
+    ><code><span v-for="(token, index) in tokens" :key="index" :class="token.scope ? `hljs-${token.scope}` : undefined">{{ token.text }}</span></code></pre>
   </div>
-  <pre
-    class="json-response"
-    aria-label="Formatted JSON response"
-  ><code><span v-for="(token, index) in tokens" :key="index" :class="token.scope ? `hljs-${token.scope}` : undefined">{{ token.text }}</span></code></pre>
 </template>
 <style scoped>
 .json-response {
@@ -69,6 +85,14 @@ const tokens = computed(() => {
   padding: 1rem;
   max-width: 100%;
   overflow-x: auto;
+}
+.json-copy {
+  color: #cfc6dc;
+}
+.json-copy:hover,
+.json-copy:focus-visible {
+  color: #ffffff;
+  background: #ffffff1a;
 }
 .json-response :deep(code),
 .json-response :deep(span) {
