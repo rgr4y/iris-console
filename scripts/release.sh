@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Build Iris from this checkout and restart the tunnel origin on it.
+# Build Iris from this checkout and restart the tunnel origin on it through its
+# launchd job (scripts/origin.sh). The job is submitted, not installed, so it
+# does not survive a reboot: run pnpm release again after one.
 # Every run builds fresh, snapshots the build, swaps the listener, checks
 # /healthz and rolls back to the previous release if the new one fails.
 #
@@ -49,37 +51,48 @@ if [ "$DRY" = "--dry-run" ]; then
   exit 0
 fi
 
-previous=$(cat "$STATE/current-release" 2>/dev/null || true)
-if [ -z "$previous" ]; then
-  running=$(lsof -tiTCP:"$PORT" -sTCP:LISTEN 2>/dev/null | head -1 || true)
-  if [ -n "$running" ]; then
-    previous=$(ps -o command= -p "$running" | sed -n 's#.* \(/[^ ]*\)/server/index.js.*#\1#p')
-  fi
+# Roll back to whatever is actually serving, not what was last recorded.
+previous=""
+running=$(lsof -tiTCP:"$PORT" -sTCP:LISTEN 2>/dev/null | head -1 || true)
+if [ -n "$running" ]; then
+  previous=$(ps -o command= -p "$running" | sed -n 's#.* \(/[^ ]*\)/server/index.js.*#\1#p')
 fi
+[ -n "$previous" ] || previous=$(cat "$STATE/current-release" 2>/dev/null || true)
 
+LABEL=${IRIS_ORIGIN_LABEL:-local.iris.notarydash.origin}
+NODE=$(command -v node)
+DOMAIN="gui/$(id -u)"
+
+listener() { lsof -tiTCP:"$PORT" -sTCP:LISTEN 2>/dev/null | head -1 || true; }
+
+# launchd keeps the origin alive, so stop and start go through the job, never
+# a bare kill (launchd would respawn the old release into the port).
 stop() {
+  if launchctl print "$DOMAIN/$LABEL" > /dev/null 2>&1; then
+    say "removing launchd job $LABEL"
+    launchctl remove "$LABEL"
+  fi
   local pid
-  pid=$(lsof -tiTCP:"$PORT" -sTCP:LISTEN 2>/dev/null | head -1 || true)
-  [ -n "$pid" ] || return 0
-  ps -o command= -p "$pid" | grep -q "server/index.js --tunnel-origin" \
-    || die "port $PORT is held by something other than Iris (pid $pid)"
-  say "stopping pid $pid"
-  kill "$pid"
-  for _ in $(seq 20); do kill -0 "$pid" 2>/dev/null || return 0; sleep 0.5; done
-  die "pid $pid did not stop"
+  pid=$(listener)
+  if [ -n "$pid" ]; then
+    ps -o command= -p "$pid" | grep -q "server/index.js --tunnel-origin" \
+      || die "port $PORT is held by something other than Iris (pid $pid)"
+    kill "$pid"
+  fi
+  for _ in $(seq 20); do [ -z "$(listener)" ] && return 0; sleep 0.5; done
+  die "port $PORT is still in use"
 }
 
 start() {
-  (
-    set -a
-    for file in "$CONFIG"/*.env; do . "$file"; done
-    set +a
-    cd /
-    nohup node "$1/server/index.js" --tunnel-origin >> "$STATE/origin.log" 2>> "$STATE/origin.err" &
-    echo $! > "$STATE/origin.pid"
-  )
+  launchctl submit -l "$LABEL" -o "$STATE/origin.log" -e "$STATE/origin.err" \
+    -- /bin/bash "$ROOT/scripts/origin.sh" "$1" "$NODE"
   for _ in $(seq 30); do
-    curl -fsS "http://127.0.0.1:$PORT/healthz" > /dev/null 2>&1 && return 0
+    pid=$(listener)
+    if [ -n "$pid" ] && ps -o command= -p "$pid" | grep -qF "$1/server/index.js" \
+      && curl -fsS "http://127.0.0.1:$PORT/healthz" > /dev/null 2>&1; then
+      echo "$pid" > "$STATE/origin.pid"
+      return 0
+    fi
     sleep 0.5
   done
   return 1
