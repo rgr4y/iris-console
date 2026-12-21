@@ -25,6 +25,7 @@ type Inventory = {
   project?: string;
   checkedAt?: string;
   regions?: Region[];
+  cached?: boolean;
 };
 const groups = [
   {
@@ -123,6 +124,19 @@ const clock = (timestamp: string) => localTime(timestamp);
 const isTime = (value: unknown) =>
   typeof value === "string" && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(value);
 const controller = new AbortController();
+// Cards new or changed since the data on screen fade in. Instance samples are
+// re-read every time, so the sample time alone is not a change.
+const changed = ref(new Set<string>());
+let settled = false;
+const items = (inventory?: Inventory) =>
+  inventory?.regions?.flatMap((region) =>
+    groups.flatMap((group) =>
+      (region[group.kind] ?? []).map(({ sampledAt, ...item }) => ({
+        key: [region.region, group.kind, item.name].join("/"),
+        item,
+      })),
+    ),
+  );
 async function refresh() {
   if (busy.value) return;
   busy.value = true;
@@ -141,15 +155,26 @@ async function refresh() {
       error.value = result.error?.message || "Cloud Run unavailable";
       return;
     }
+    changed.value = changedKeys(items(data.value), items(result) ?? [], (x) => x.key);
     data.value = result;
   } catch {
     data.value = undefined;
     error.value = "Cloud Run could not be reached.";
   } finally {
+    settled = true;
     busy.value = false;
   }
 }
-onMounted(refresh);
+onMounted(() => {
+  readSnapshot<Inventory>("/api/cloud-run", {
+    headers: { "X-Iris-Demo-Actor": "google" },
+    signal: controller.signal,
+    redirect: "error",
+  }).then((snapshot) => {
+    if (snapshot && !settled) data.value = snapshot;
+  });
+  refresh();
+});
 onBeforeUnmount(() => controller.abort());
 </script>
 <template>
@@ -160,6 +185,11 @@ onBeforeUnmount(() => controller.abort());
         <p v-if="data?.checkedAt" class="mt-1 text-sm text-muted">
           {{ data.project }} · Read only · Checked {{ clock(data.checkedAt) }} ·
           {{ age(data.checkedAt, now.getTime()) }}
+          <span v-if="data.cached" role="status" class="inline-flex items-center gap-1"
+            >·
+            <UIcon name="i-heroicons-arrow-path" class="size-4 animate-spin" />
+            Refreshing…</span
+          >
         </p>
       </div>
       <UButton
@@ -238,6 +268,11 @@ onBeforeUnmount(() => controller.abort());
               variant="ghost"
               color="neutral"
               class="node p-0 font-normal"
+              :class="{
+                'iris-fresh': changed.has(
+                  [region.region, group.kind, item.name].join('/'),
+                ),
+              }"
               aria-haspopup="dialog"
               :disabled="busy"
               @click="inspect(item, group, region.region, $event.currentTarget)"

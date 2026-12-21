@@ -38,6 +38,7 @@ type Feed = {
   groups: Group[];
   checkedAt: string;
   fresh: boolean;
+  cached?: boolean;
 };
 type Review = {
   name: string;
@@ -122,8 +123,9 @@ const rows = computed(
 const running = computed(() => rows.value.filter((b) => active(b.status)));
 // Polling expects a new check every 12s while builds run, 45s otherwise.
 const now = useNow({ scheduler: (cb) => useIntervalFn(cb, 5000) });
+// A stored snapshot shows its age and a refresh indicator instead of a staleness badge.
 const staleness = computed(() =>
-  data.value
+  data.value && !data.value.cached
     ? freshness(
         data.value.checkedAt,
         running.value.length ? 12000 : 45000,
@@ -185,6 +187,16 @@ const stages = computed(() => {
 });
 const stop = new AbortController();
 let timer: ReturnType<typeof setTimeout>;
+// Builds and triggers new or changed since the data on screen fade in.
+const changed = ref(new Set<string>());
+let settled = false;
+const items = (feed?: Feed) =>
+  feed?.groups.flatMap((g) =>
+    [...(g.builds ?? []), ...(g.triggers ?? [])].map((item) => ({
+      key: g.region + "/" + item.id,
+      item,
+    })),
+  );
 let nextRun = "";
 async function api<T>(action = "", body?: unknown) {
   const res = await fetch("/api/builds" + action, {
@@ -212,7 +224,9 @@ async function refresh() {
   clearTimeout(timer);
   loading.value = true;
   try {
-    data.value = await api<Feed>();
+    const next = await api<Feed>();
+    changed.value = changedKeys(items(data.value), items(next)!, (x) => x.key);
+    data.value = next;
     problem.value = "";
     if (nextRun && rows.value.some((b) => b.key === nextRun)) {
       selected.value = nextRun;
@@ -221,6 +235,7 @@ async function refresh() {
   } catch (e) {
     problem.value = (e as Error).message;
   } finally {
+    settled = true;
     loading.value = false;
     if (!stop.signal.aborted && !document.hidden) {
       polling.value = true;
@@ -231,7 +246,16 @@ async function refresh() {
     }
   }
 }
-onMounted(refresh);
+onMounted(() => {
+  readSnapshot<Feed>("/api/builds", {
+    headers: { "X-Iris-Demo-Actor": "google" },
+    signal: stop.signal,
+    redirect: "error",
+  }).then((snapshot) => {
+    if (snapshot && !settled) data.value = snapshot;
+  });
+  refresh();
+});
 useEventListener(document, "visibilitychange", () => {
   clearTimeout(timer);
   polling.value = false;
@@ -305,6 +329,14 @@ async function submit() {
         <p class="text-sm text-muted" v-if="data">
           {{ data.project }} · {{ polling ? "Auto-refresh on" : "Paused" }} ·
           {{ localTime(data.checkedAt, { seconds: true, year: false }) }}
+          <span
+            v-if="data.cached"
+            role="status"
+            class="inline-flex items-center gap-1"
+            >· {{ age(data.checkedAt, now.getTime()) }} ·
+            <UIcon name="i-heroicons-arrow-path" class="size-4 animate-spin" />
+            Refreshing…</span
+          >
           <UBadge
             v-if="staleness !== 'fresh'"
             :color="staleness === 'expired' ? 'error' : 'warning'"
@@ -356,6 +388,7 @@ async function submit() {
         v-for="t in launchers"
         :key="t.key"
         class="min-w-0"
+        :class="{ 'iris-fresh': changed.has(t.key) }"
         :ui="{ body: 'p-4 sm:p-4 space-y-3' }"
       >
         <h3 class="font-semibold wrap-anywhere">{{ t.name }}</h3>
@@ -374,7 +407,7 @@ async function submit() {
             size="sm"
             icon="i-heroicons-play"
             :aria-label="'Run ' + t.name"
-            :disabled="!!problem || !!t.reason || t.disabled"
+            :disabled="!!problem || !!t.reason || t.disabled || !!data?.cached"
             @click="choose(t.key)"
             >Run</UButton
           >
@@ -391,6 +424,7 @@ async function submit() {
     <template v-if="current">
       <section
         class="conveyor rounded-xl border border-default p-3 sm:p-5 space-y-4"
+        :class="{ 'iris-fresh': changed.has(current.key) }"
         aria-label="Build pipeline"
       >
         <div class="flex flex-wrap items-center gap-2">
@@ -489,6 +523,7 @@ async function submit() {
           <UButton
             v-for="b in rows"
             :key="b.key"
+            :class="{ 'iris-fresh': changed.has(b.key) }"
             block
             class="p-3 justify-start text-start whitespace-normal"
             :color="current.key === b.key ? 'primary' : 'neutral'"

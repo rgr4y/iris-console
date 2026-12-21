@@ -34,6 +34,7 @@ type Latest = {
 };
 type Snapshot = {
   enabled?: boolean;
+  cached?: boolean;
   checkedAt?: number;
   jobs: { id: string; allowed: boolean; latest?: Latest | null }[];
   history: Run[];
@@ -91,6 +92,18 @@ const selected = ref<Job>(),
   hidden = ref(true);
 const controller = new AbortController();
 let timer: ReturnType<typeof setTimeout> | undefined;
+// Rows new or changed since the data on screen; a stored snapshot shows until
+// the first live read settles, and only live data drives polling and Execute.
+const changed = ref(new Set<string>());
+let settled = false;
+const items = (s?: Snapshot) =>
+  s && [...s.jobs, ...s.history];
+const freshRow = {
+  class: {
+    tr: (row: { original: { id: string } }) =>
+      changed.value.has(row.original.id) ? "iris-fresh" : "",
+  },
+};
 async function request<T>(suffix = "", body?: object): Promise<T> {
   const r = await fetch("/api/live-jobs" + suffix, {
     signal: controller.signal,
@@ -109,7 +122,9 @@ async function request<T>(suffix = "", body?: object): Promise<T> {
 }
 async function refresh() {
   try {
-    data.value = await request<Snapshot>();
+    const next = await request<Snapshot>();
+    changed.value = changedKeys(items(data.value), items(next)!, (x) => x.id);
+    data.value = next;
     hidden.value = data.value.enabled === false;
     // After a reload, keep following the newest run that is still in flight.
     active.value ??= data.value.history.find(needsStatus)?.id;
@@ -118,6 +133,8 @@ async function refresh() {
     hidden.value = (e as { status?: number }).status === 404;
     data.value = undefined;
     if (!hidden.value) error.value = "Unable to load live jobs.";
+  } finally {
+    settled = true;
   }
 }
 async function review(job: Job) {
@@ -165,6 +182,7 @@ function schedule() {
   if (
     !polling &&
     !controller.signal.aborted &&
+    !data.value?.cached &&
     data.value?.history.some(needsStatus)
   )
     timer = setTimeout(() => poll(false), POLL_MS);
@@ -194,7 +212,16 @@ async function poll(manual: boolean) {
     schedule();
   }
 }
-onMounted(refresh);
+onMounted(() => {
+  readSnapshot<Snapshot>("/api/live-jobs", { signal: controller.signal }).then(
+    (snapshot) => {
+      if (!snapshot || settled) return;
+      data.value = snapshot;
+      hidden.value = snapshot.enabled === false;
+    },
+  );
+  refresh();
+});
 watch(data, schedule);
 onBeforeUnmount(() => {
   controller.abort();
@@ -210,6 +237,10 @@ onBeforeUnmount(() => {
           >Checked {{ localTime(data.checkedAt, { seconds: true, year: false }) }}
           · {{ age(data.checkedAt, now.getTime()) }}</span
         >
+        <span v-if="data?.cached" role="status" class="flex items-center gap-1"
+          ><UIcon name="i-heroicons-arrow-path" class="size-4 animate-spin" />
+          Refreshing…</span
+        >
         <UBadge color="warning">Live · notarydash · us-west1</UBadge>
       </div>
     </div>
@@ -219,6 +250,7 @@ onBeforeUnmount(() => {
       :data="Object.keys(labels).map((id) => ({ id: id as Job }))"
       :columns="jobColumns"
       :get-row-id="(row) => row.id"
+      :meta="freshRow"
     >
       <template #id-cell="{ row: { original: { id } } }">
         <div class="flex items-center gap-3">
@@ -284,7 +316,7 @@ onBeforeUnmount(() => {
             color="neutral"
             variant="outline"
             :aria-label="'Execute ' + id"
-            :disabled="busy || jobInfo(id)?.allowed !== true"
+            :disabled="busy || data?.cached || jobInfo(id)?.allowed !== true"
             @click="review(id)"
             >Execute</UButton
           >
@@ -339,6 +371,8 @@ onBeforeUnmount(() => {
     <UTable
       v-if="data?.history.length"
       :data="data.history"
+      :get-row-id="(run) => run.id"
+      :meta="freshRow"
       :columns="[
         { accessorKey: 'job', header: 'Job' },
         { accessorKey: 'state', header: 'Status' },

@@ -388,6 +388,10 @@ test("the authenticated account menu signs out without falling back to an admin"
     });
   });
   let refreshes = 0;
+  await page.route(
+    (url) => url.pathname === "/api/cloud-run" && url.search === "?cached=1",
+    (route) => route.fulfill({ status: 204 }),
+  );
   await page.route("**/api/cloud-run", (route) => {
     assert.equal(route.request().headers()["x-iris-demo-actor"], "google");
     return route.fulfill({
