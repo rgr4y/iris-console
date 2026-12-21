@@ -93,10 +93,10 @@ const ready = (type: Channel["type"]) => settings.value?.available[type];
     variant="subtle"
     description="Where Iris sends approval requests. Delivery failures never block a request."
     :as="{ title: 'h2' }"
-    class="mt-4"
+    class="mt-4 tint tint-secondary"
   >
     <template #title>
-      Notifications
+      <UIcon name="i-heroicons-bell" class="size-4" />Notifications
       <UBadge v-if="settings?.dryRun" variant="outline" color="neutral" class="ms-2"
         >Dry run</UBadge
       >

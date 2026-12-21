@@ -583,11 +583,14 @@ watch(page, () => {
             <NotificationChannels :state="state" />
             <UPageCard
               variant="subtle"
-              title="Interface feedback"
               description="Applies to this browser only."
               :as="{ title: 'h2' }"
-              class="mt-4"
+              class="mt-4 tint"
             >
+              <template #title
+                ><UIcon name="i-heroicons-adjustments-horizontal" class="size-4" />Interface
+                feedback</template
+              >
               <UFormField
                 label="Motion"
                 :description="
@@ -630,11 +633,14 @@ watch(page, () => {
             <LazyIamCheck v-if="!state.google" :state="state" />
             <UPageCard
               variant="subtle"
-              title="Effective permissions"
               description="Actions this session can take."
               :as="{ title: 'h2' }"
-              class="mt-4"
+              class="mt-4 tint tint-sky"
             >
+              <template #title
+                ><UIcon name="i-heroicons-key" class="size-4" />Effective
+                permissions</template
+              >
               <div v-if="state.permissions.length" class="flex flex-wrap gap-2">
                 <UBadge
                   v-for="key in state.permissions"

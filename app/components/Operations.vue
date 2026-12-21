@@ -386,9 +386,12 @@ watch(
   <UPageCard
     v-else-if="page === 'settings'"
     variant="subtle"
-    title="Project settings"
     :as="{ title: 'h2' }"
+    class="tint tint-sky"
   >
+    <template #title
+      ><UIcon name="i-heroicons-cloud" class="size-4" />Project settings</template
+    >
     <dl class="grid grid-cols-[7rem_1fr] gap-y-2 text-sm">
       <dt class="text-muted">Project</dt>
       <dd><code>notarydash</code></dd>
