@@ -30,7 +30,7 @@ test("sandbox supports keyboard search, review cancellation and navigation at 39
   const heading = (name) => page.getByRole("heading", { name, exact: true });
   const dialog = page.getByRole("dialog");
 
-  await page.goto(origin + "/#settings");
+  await page.goto(origin + "/#admin");
   await heading("Project settings").waitFor();
   const avatar = page
     .getByRole("link", { name: "Iris overview" })

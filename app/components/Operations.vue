@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ConsoleState, Resource, ScaleChange } from "~~/shared/console";
 const props = defineProps<{
-  page: "jobs" | "services" | "storage" | "logs" | "settings";
+  page: "jobs" | "services" | "storage" | "logs" | "settings" | "admin";
   state: ConsoleState;
   busy: boolean;
 }>();
@@ -384,7 +384,7 @@ watch(
   >
 
   <UPageCard
-    v-else-if="page === 'settings'"
+    v-else-if="page === 'admin'"
     variant="subtle"
     :as="{ title: 'h2' }"
     class="tint tint-sky"

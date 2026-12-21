@@ -20,6 +20,7 @@ const destinations = {
   access: "Developers",
   requests: "Secret change requests",
   audit: "Operator activity",
+  admin: "Project settings",
   settings: "IAM permission check",
 };
 async function checkView(page, label) {

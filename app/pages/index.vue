@@ -573,6 +573,7 @@ watch(page, () => {
               page === 'jobs' ||
               page === 'logs' ||
               page === 'storage' ||
+              page === 'admin' ||
               page === 'settings'
             "
             :page="page"
@@ -586,8 +587,8 @@ watch(page, () => {
             color="error"
             title="This view is unavailable for your session."
           />
+          <NotificationChannels v-if="page === 'admin'" :state="state" />
           <template v-if="page === 'settings'">
-            <NotificationChannels :state="state" />
             <UPageCard
               variant="subtle"
               description="Applies to this browser only."

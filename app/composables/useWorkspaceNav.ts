@@ -11,6 +11,7 @@ const pages = [
   ["storage", "Inventory", "circle-stack", "inventory.read"],
   ["monitoring", "Monitoring", "chart-bar", "metrics.read"],
   ["logs", "Logs", "command-line", "logs.read"],
+  ["admin", "Settings", "cog-6-tooth", "access.read"],
   ["access", "Access", "users", "access.read"],
   ["audit", "Audit", "clock", "audit.read"],
   ["settings", "Profile", "user-circle"],
@@ -19,7 +20,7 @@ const groups: [string, string[]][] = [
   ["", ["overview", "requests"]],
   ["", ["builds", "services", "jobs", "releases", "storage"]],
   ["Observability", ["monitoring", "logs"]],
-  ["Admin", ["access", "audit"]],
+  ["Admin", ["admin", "access", "audit"]],
   ["", ["settings"]],
 ];
 const current = () => location.hash.slice(1) || "overview";
@@ -28,7 +29,7 @@ export function useWorkspaceNav(state: Ref<ConsoleState | null>) {
   const dev = ref(false);
   const entries = computed(() =>
     pages.filter(([name, , , permission]) =>
-      state.value?.google && name === "builds"
+      state.value?.google && (name === "builds" || name === "admin")
         ? true
         : state.value?.google && name === "access" && !dev.value
           ? false
