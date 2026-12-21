@@ -593,45 +593,46 @@ watch(page, () => {
               variant="subtle"
               description="Applies to this browser only."
               :as="{ title: 'h2' }"
-              class="mt-4 tint"
+              class="mt-4"
             >
               <template #title
                 ><UIcon name="i-heroicons-adjustments-horizontal" class="size-4" />Interface
                 feedback</template
               >
-              <UFormField
-                label="Motion"
-                :description="
-                  (motion === 'reduce' ? 'Reduced motion' : 'Standard motion') +
-                  ' · ' +
-                  (preference === 'system' ? 'System' : 'Override')
-                "
-                orientation="horizontal"
-                class="max-sm:flex-col sm:items-center"
-              >
-                <USelect
-                  v-model="preference"
-                  :items="motionOptions"
-                  aria-label="Motion"
-                  class="w-44"
-                />
-              </UFormField>
-              <USeparator />
-              <div class="flex max-sm:flex-col max-sm:items-start sm:items-center justify-between gap-4">
-                <USwitch
-                  :model-value="sounds"
-                  label="Interface sounds"
-                  description="Play a short cue when you open a resource or finish a change."
-                  @update:model-value="setSounds"
-                />
-                <UButton
-                  variant="ghost"
-                  color="neutral"
-                  icon="i-heroicons-speaker-wave"
-                  :disabled="!sounds"
-                  @click="play('success')"
-                  >Play sample</UButton
+              <div class="max-w-2xl space-y-6">
+                <UFormField
+                  label="Motion"
+                  :description="
+                    (motion === 'reduce' ? 'Reduced motion' : 'Standard motion') +
+                    ' · ' +
+                    (preference === 'system' ? 'System' : 'Override')
+                  "
+                  orientation="horizontal"
+                  class="max-sm:flex-col sm:items-center"
                 >
+                  <USelect
+                    v-model="preference"
+                    :items="motionOptions"
+                    aria-label="Motion"
+                    class="w-44"
+                  />
+                </UFormField>
+                <div class="flex max-sm:flex-col max-sm:items-start sm:items-center justify-between gap-4">
+                  <USwitch
+                    :model-value="sounds"
+                    label="Interface sounds"
+                    description="Play a short cue when you open a resource or finish a change."
+                    @update:model-value="setSounds"
+                  />
+                  <UButton
+                    variant="ghost"
+                    color="neutral"
+                    icon="i-heroicons-speaker-wave"
+                    :disabled="!sounds"
+                    @click="play('success')"
+                    >Play sample</UButton
+                  >
+                </div>
               </div>
               <p v-if="temporary" class="text-xs text-muted">
                 Browser storage is unavailable. This preference lasts until
@@ -643,7 +644,7 @@ watch(page, () => {
               variant="subtle"
               description="Actions this session can take."
               :as="{ title: 'h2' }"
-              class="mt-4 tint tint-sky"
+              class="mt-4"
             >
               <template #title
                 ><UIcon name="i-heroicons-key" class="size-4" />Effective

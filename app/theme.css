@@ -153,16 +153,22 @@ html[data-motion="standard"] .iris-shimmer::after {
   85%, to { transform: translateX(100%); }
 }
 
-/* Settings sections reuse the Overview lane wash: a 7% accent tint with an accent heading. */
+/* Every card is a section surface with the Overview lane wash (see app.config.ts).
+   Sibling sections cycle sky, violet, fuchsia in StackBoard's lane order; nested cards
+   stay plain and take their parent's accent, like lane nodes. */
 .tint {
-  --tint: var(--ui-primary);
+  --tint: light-dark(#0369a1, #38bdf8);
   background: color-mix(in srgb, var(--tint) 7%, var(--ui-bg));
 }
-.tint-sky {
-  --tint: light-dark(#0369a1, #38bdf8);
+.tint:not(.tint .tint):nth-child(3n + 2 of .tint) {
+  --tint: var(--ui-primary);
 }
-.tint-secondary {
+.tint:not(.tint .tint):nth-child(3n of .tint) {
   --tint: var(--ui-secondary);
+}
+.tint .tint {
+  --tint: inherit;
+  background: light-dark(white, var(--ui-bg-muted));
 }
 .tint :is([data-slot="title"], h2) {
   display: flex;

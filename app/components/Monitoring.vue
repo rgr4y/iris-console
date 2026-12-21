@@ -72,8 +72,8 @@ watch([range, metric, series], () => {
       <UButton
         v-for="(item, index) in metrics"
         :key="item.title"
-        color="neutral"
-        :variant="metric === index ? 'solid' : 'subtle'"
+        :color="metric === index ? 'primary' : 'neutral'"
+        variant="subtle"
         class="block p-3 text-left"
         :aria-pressed="metric === index"
         @click="metric = index"

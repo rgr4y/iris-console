@@ -53,6 +53,16 @@ export default defineAppConfig({
       upload: 'i-heroicons-arrow-up-tray',
       warning: 'i-heroicons-exclamation-triangle'
     },
+    card: {
+      slots: {
+        root: 'tint'
+      }
+    },
+    pageCard: {
+      slots: {
+        root: 'tint'
+      }
+    },
     button: {
       defaultVariants: {
         variant: 'outline'
