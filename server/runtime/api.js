@@ -62,6 +62,12 @@ export default defineEventHandler(async (event) => {
     const url = new URL(req.url, origin);
     check(url.origin === origin, 403);
     const path = url.pathname;
+    // The one query the list reads accept: their last stored snapshot.
+    const cached = url.search === "?cached=1" && req.method === "GET";
+    const noSnapshot = () => {
+      setResponseStatus(event, 204);
+      return null;
+    };
     const actor = req.headers["x-iris-demo-actor"];
     const preview = req.headers["x-iris-preview"];
     const labRoute = path === "/api/lab" || path.startsWith("/api/lab/");
@@ -130,17 +136,23 @@ export default defineEventHandler(async (event) => {
           actor === "google" &&
           preview === undefined &&
           req.headers["x-iris-sandbox"] === undefined &&
-          !url.search,
+          (!url.search || cached),
         403,
         "Signed Google session required",
       );
-      const result = await runInventory(signed.db.users[0].email);
+      const result = await runInventory(
+        signed.db.users[0].email,
+        undefined,
+        undefined,
+        undefined,
+        { cached },
+      );
       check(
         signed.expires > Date.now() && session(req, port).current === signed,
         401,
         "Session expired",
       );
-      return result;
+      return result ?? noSnapshot();
     }
     let body = {};
     if (req.method !== "GET") {
@@ -239,7 +251,7 @@ export default defineEventHandler(async (event) => {
           current() &&
           preview === undefined &&
           actor === "google" &&
-          !url.search &&
+          (!url.search || (read && cached)) &&
           req.headers["x-iris-sandbox"] === undefined,
         403,
         "Signed account required",
@@ -252,7 +264,10 @@ export default defineEventHandler(async (event) => {
           403,
           "Confirm on the public Iris site.",
         );
-      return await buildsApi({ signed, current, action, body });
+      return (
+        (await buildsApi({ signed, current, action, body, cached })) ??
+        noSnapshot()
+      );
     }
     if (path === "/api/live-jobs" || path.startsWith("/api/live-jobs/")) {
       if (
@@ -270,7 +285,7 @@ export default defineEventHandler(async (event) => {
           valid &&
           signed.expires > Date.now() &&
           session(req, port).current === signed &&
-          !url.search &&
+          (!url.search || (cached && path === "/api/live-jobs")) &&
           preview === undefined &&
           actor === undefined &&
           ["x-iris-sandbox", "x-iris-iam", "x-iris-login"].every(
@@ -288,13 +303,16 @@ export default defineEventHandler(async (event) => {
         "Explicit same-origin action required",
       );
       const { handleLiveJobs } = await import("../jobs-live.js");
-      return await handleLiveJobs({
-        path,
-        method: req.method,
-        body,
-        signed,
-        isCurrentSession: () => session(req, port).current === signed,
-      });
+      return (
+        (await handleLiveJobs({
+          path,
+          method: req.method,
+          body,
+          signed,
+          cached,
+          isCurrentSession: () => session(req, port).current === signed,
+        })) ?? noSnapshot()
+      );
     }
     // Live change requests: signed Google sessions only. Sandbox and QA keep the fixture flow.
     if (

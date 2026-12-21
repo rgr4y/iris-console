@@ -6,6 +6,7 @@ import {
   BaseExternalAccountClient,
 } from "google-auth-library";
 import { check } from "./policy.js";
+import { snapshots } from "./cache.js";
 
 const scope = "https://www.googleapis.com/auth/cloud-platform";
 export async function readerToken(reader) {
@@ -269,6 +270,7 @@ export async function runInventory(
   env = process.env,
   tokenFor = readerToken,
   send = fetch,
+  { cached = false, cache = snapshots } = {},
 ) {
   const reader = env.IRIS_RUN_READER;
   if (!reader) return { configured: false };
@@ -292,6 +294,8 @@ export async function runInventory(
     503,
     "Check the Cloud Run reader configuration.",
   );
+  // The same checks as a live read come first; null means nothing stored yet.
+  if (cached) return await cache.read("cloud-run", email);
   const token = await tokenFor(reader).catch(() => null);
   check(
     token,
@@ -328,10 +332,10 @@ export async function runInventory(
       return { ...services, ...workers, ...builds };
     }),
   );
-  return {
+  return cache.save("cloud-run", email, {
     configured: true,
     project,
     regions: results,
     checkedAt: new Date().toISOString(),
-  };
+  });
 }

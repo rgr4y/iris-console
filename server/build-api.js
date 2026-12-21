@@ -7,6 +7,7 @@ import { readerToken } from "./run-inventory.js";
 import { buildFeed } from "./build-feed.js";
 import { listTriggers, runTrigger } from "./build-triggers.js";
 import { check } from "./policy.js";
+import { snapshots } from "./cache.js";
 
 const reviews = new WeakMap();
 const split = (value) =>
@@ -80,6 +81,8 @@ export async function buildsApi({
   tokenFor = readerToken,
   send = fetch,
   reserve = claim,
+  cached = false,
+  cache = snapshots,
 }) {
   const email = signed.account?.email;
   const project = env.IRIS_RUN_PROJECT,
@@ -111,6 +114,27 @@ export async function buildsApi({
   if (action !== "list") {
     check(operator, 403, "Manual builds are not assigned to this account.");
     check(fresh, 403, "Sign in again to authorize a manual build.");
+  }
+  const runnable = (region, t) =>
+    operator && t.branch === "main" && allowed.includes(region + "/" + t.id);
+  if (action === "list" && cached) {
+    // Same checks as a live read; who may run what and sign-in age are
+    // recomputed now, not replayed from the snapshot.
+    const snapshot = await cache.read("builds", email);
+    check(current(), 401, "Session expired.");
+    return (
+      snapshot && {
+        ...snapshot,
+        fresh,
+        groups: snapshot.groups.map((g) => ({
+          ...g,
+          triggers: g.triggers?.map((t) => ({
+            ...t,
+            allowed: runnable(g.region, t),
+          })),
+        })),
+      }
+    );
   }
   const token = await tokenFor(reader).catch(() => null);
   check(token, 503, "Build credentials unavailable.");
@@ -172,10 +196,7 @@ export async function buildsApi({
             ? {
                 triggers: triggers.value.map(({ serviceAccount, ...t }) => ({
                   ...t,
-                  allowed:
-                    operator &&
-                    t.branch === "main" &&
-                    allowed.includes(region + "/" + t.id),
+                  allowed: runnable(region, t),
                 })),
               }
             : { triggerError: "Trigger list unavailable in " + region }),
@@ -183,7 +204,12 @@ export async function buildsApi({
       }),
     );
     check(current(), 401, "Session expired.");
-    return { project, groups, fresh, checkedAt: new Date().toISOString() };
+    return cache.save("builds", email, {
+      project,
+      groups,
+      fresh,
+      checkedAt: new Date().toISOString(),
+    });
   }
   if (action === "review") {
     const { id, region } = body;

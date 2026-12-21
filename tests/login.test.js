@@ -254,6 +254,21 @@ test("runtime requires authentication and rejects an expired OAuth cookie", asyn
     (await call(request(inventory + "?project=other", cookie))).status,
     403,
   );
+  // The stored snapshot passes the same gate; no other query rides along.
+  assert.equal((await call(request(inventory + "?cached=1"))).status, 401);
+  assert.equal(
+    (await call(request(inventory + "?cached=1", cookie, "admin"))).status,
+    403,
+  );
+  assert.equal(
+    (await call(request(inventory + "?cached=1&project=other", cookie))).status,
+    403,
+  );
+  assert.equal(
+    (await call({ ...request(inventory + "?cached=1", cookie), method: "POST" }))
+      .status,
+    405,
+  );
   for (const header of ["x-iris-preview", "x-iris-sandbox"]) {
     const isolated = request(inventory, cookie);
     isolated.headers[header] = "isolated";

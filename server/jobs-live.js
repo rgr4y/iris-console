@@ -3,6 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { isAbsolute } from "node:path";
 import { randomUUID } from "node:crypto";
 import { closeSync, openSync } from "node:fs";
+import { snapshots } from "./cache.js";
 
 const jobs = [
   "notarydash-migrate",
@@ -13,7 +14,7 @@ function requireCondition(ok, code, message) {
   if (!ok) throw Object.assign(new Error(message), { code });
 }
 
-export function createLiveJobs(filename, provider) {
+export function createLiveJobs(filename, provider, stored = snapshots) {
   requireCondition(
     isAbsolute(filename || ""),
     503,
@@ -53,7 +54,14 @@ export function createLiveJobs(filename, provider) {
       throw e;
     }
   }
-  async function handle({ path, method, body = {}, signed, isCurrentSession }) {
+  async function handle({
+    path,
+    method,
+    body = {},
+    signed,
+    isCurrentSession,
+    cached = false,
+  }) {
     const actor = signed?.db?.users?.[0];
     const valid = () =>
       requireCondition(
@@ -76,6 +84,13 @@ export function createLiveJobs(filename, provider) {
       );
       valid();
     };
+    if (path === "/api/live-jobs" && method === "GET" && cached) {
+      // Per-job access is as of this account's last live read; the live read
+      // that follows rechecks it, and Execute rechecks it on the server.
+      const snapshot = await stored.read("live-jobs", actor.email);
+      valid();
+      return snapshot;
+    }
     if (path === "/api/live-jobs" && method === "GET") {
       const permissions = await Promise.all(
         jobs.map(async (id) => {
@@ -105,7 +120,11 @@ export function createLiveJobs(filename, provider) {
         .all()
         .filter((r) => allowed.has(r.job))
         .map(publicReceipt);
-      return { jobs: permissions, history, checkedAt: Date.now() };
+      return stored.save("live-jobs", actor.email, {
+        jobs: permissions,
+        history,
+        checkedAt: Date.now(),
+      });
     }
     requireCondition(method === "POST", 405, "Method not allowed");
     let cache = sessions.get(signed);
