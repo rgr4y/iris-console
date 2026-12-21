@@ -33,6 +33,7 @@ type Listing = {
   me?: string;
   requester?: boolean;
   checkedAt?: string;
+  unreadable?: number;
 };
 
 const props = defineProps<{ state: ConsoleState }>();
@@ -236,6 +237,15 @@ async function decide(decision: "approve" | "deny") {
       </div>
     </div>
     <UAlert
+      v-if="data?.unreadable"
+      color="warning"
+      :title="
+        data.unreadable +
+        ' secret versions could not be read. Check the writer account IAM.'
+      "
+      class="mb-4"
+    />
+    <UAlert
       v-if="data?.enabled === false"
       color="neutral"
       title="Change requests are not configured on this server."
@@ -427,7 +437,12 @@ async function decide(decision: "approve" | "deny") {
           </UCard>
         </div>
         <p v-else class="text-sm">
-          Secret-tier value. Proposed fingerprint:
+          {{
+            reviewing.tier === "secret"
+              ? "Secret-tier value."
+              : "Values unavailable."
+          }}
+          Proposed fingerprint:
           <code>{{ reviewing.proposed }}</code>
         </p>
         <UAlert

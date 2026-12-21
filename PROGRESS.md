@@ -60,3 +60,10 @@
 
 - Outcome: with no requests, `SecretRequests.vue` hides the header "New request" button and puts it in the `UEmpty` as a solid primary action, with a title and one line on what a request does. Without `secrets.request` the empty state shows only "No requests yet".
 - Verification: ui check, typecheck, build; full suite 319/319; empty state and the form it opens viewed in the browser pane.
+
+## 2026-12-21 — Live secret requests (iris:requests)
+
+- Outcome: signed Google sessions route `/api/secret-requests` to `server/secret-requests-live.js`: SQLite requests + audit (0600, secure_delete), allowlists (`IRIS_SECRET_REQUESTERS`/`IRIS_SECRET_APPROVERS`), private tier map (`IRIS_SECRET_TIERS`), real latest versions, approve writes a version via the impersonated `IRIS_SECRET_WRITER`, Superseded/Expired/Unknown handling, notifications without values. `SecretRequests.vue` takes rights and identity from the live listing and fetches values on review. Sandbox flow unchanged.
+- Verification: `tests/secret-requests-live.test.js` 11/11 with a fake Secret Manager; sandbox, notify, runtime, ui tests; accessibility browser test 5/5; typecheck; build.
+- Not verified: the `api.js` route block (no signed-session harness), the live page in a browser, real Secret Manager/IAM.
+- Follow-up: nav gate in `useWorkspaceNav.ts` (shell slice) hides Requests for Google sessions; writer SA IAM per the coordinator note.

@@ -304,6 +304,7 @@ test("tier map file and Google provider", async (t) => {
     send: async (url, init) => {
       requests.push([url, init.method || "GET", init.body]);
       if (url.endsWith("/missing/versions/latest")) return respond(404, {});
+      if (url.endsWith("/denied/versions/latest")) return respond(403, {});
       if (url.endsWith(":access"))
         return respond(200, { payload: { data: Buffer.from("v").toString("base64") } });
       if (url.endsWith(":addVersion"))
@@ -314,10 +315,53 @@ test("tier map file and Google provider", async (t) => {
   });
   assert.equal(await provider.latest(cfg), 7);
   assert.equal(await provider.latest("missing"), null);
+  await assert.rejects(provider.latest("denied"), { code: 502, message: /IAM/ });
   assert.equal(await provider.access(cfg, 7), "v");
   await provider.create(cfg, "config");
   assert.equal(await provider.add(cfg, "new"), 8);
   assert.ok(requests.every(([url]) => url.startsWith("https://secretmanager.googleapis.com/v1/projects/example-project/secrets")));
   assert.equal(JSON.parse(requests.at(-1)[2]).payload.data, Buffer.from("new").toString("base64"));
   assert.throws(() => googleProvider({ project: "x", writer: "bad" }), { code: 503 });
+});
+
+test("an approval interrupted by a restart becomes Unknown and frees the secret", async (t) => {
+  const h = harness(t);
+  const item = await h.request("asker@example.invalid", update());
+  let release;
+  h.sm.hold = new Promise((resolve) => (release = resolve));
+  const pending = h.decide("boss@example.invalid", item.id, "approve");
+  await new Promise((resolve) => setImmediate(resolve));
+  // A second process opens the same file while the first is mid-write.
+  const restarted = createLiveRequests({
+    filename: h.filename,
+    provider: h.sm,
+    tiers: () => new Map([[cfg, { tier: "config", services: ["example-web"] }]]),
+    requesters: "asker@example.invalid",
+    approvers: "boss@example.invalid",
+  });
+  t.after(() => restarted.close());
+  const listing = await restarted.handle({
+    path: "/api/secret-requests",
+    method: "GET",
+    email: "boss@example.invalid",
+    current: () => true,
+  });
+  assert.equal(listing.requests[0].status, "Unknown");
+  assert.equal(listing.unreadable, 0);
+  assert.match(restarted.audit()[0].detail, /Interrupted/);
+  h.sm.hold = null;
+  release();
+  await pending;
+  // The first process's late result cannot overwrite the recorded outcome.
+  assert.equal((await h.list()).requests[0].status, "Unknown");
+});
+
+test("unreadable versions are counted and provider errors carry a code", async (t) => {
+  const h = harness(t);
+  h.sm.latest = async () => {
+    throw Object.assign(Error("Secret Manager denied"), { status: 403, code: 502 });
+  };
+  const listing = await h.list();
+  assert.equal(listing.unreadable, 2);
+  await assert.rejects(h.request("asker@example.invalid", update()), { code: 502 });
 });

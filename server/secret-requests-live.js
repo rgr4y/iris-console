@@ -35,7 +35,12 @@ const emails = (value) =>
 
 export function readTiers(file) {
   check(isAbsolute(file || ""), 503, "Secret tier map is not configured");
-  const data = JSON.parse(readFileSync(file, "utf8"));
+  let data;
+  try {
+    data = JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    check(false, 503, "Secret tier map is unreadable");
+  }
   const secrets = new Map();
   for (const [name, entry] of Object.entries(data?.secrets ?? {})) {
     check(
@@ -61,9 +66,15 @@ export function googleProvider({ project, writer, tokenFor = readerToken, send =
     "Check the secret writer configuration.",
   );
   const base = "https://secretmanager.googleapis.com/v1/projects/" + project + "/secrets";
+  // Impersonated tokens last 10 minutes; reuse one for 5 instead of minting per call.
+  let cached = { token: null, until: 0 };
   async function call(path, init = {}) {
-    const token = await tokenFor(writer).catch(() => null);
-    check(token, 503, "Secret writer credentials unavailable. Check impersonation.");
+    if (Date.now() >= cached.until) {
+      const token = await tokenFor(writer).catch(() => null);
+      check(token, 503, "Secret writer credentials unavailable. Check impersonation.");
+      cached = { token, until: Date.now() + 300000 };
+    }
+    const token = cached.token;
     const response = await send(base + path, {
       ...init,
       headers: {
@@ -75,9 +86,14 @@ export function googleProvider({ project, writer, tokenFor = readerToken, send =
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok)
-      throw Object.assign(Error("Secret Manager " + response.status), {
-        status: response.status,
-      });
+      throw Object.assign(
+        Error(
+          response.status === 403
+            ? "Secret Manager denied the writer account. Check its IAM."
+            : "Secret Manager error " + response.status,
+        ),
+        { status: response.status, code: 502 },
+      );
     return data;
   }
   const number = (name) => {
@@ -131,7 +147,8 @@ export function createLiveRequests({
   closeSync(openSync(filename, "a", 0o600));
   chmodSync(filename, 0o600);
   const db = new DatabaseSync(filename);
-  db.exec(`PRAGMA synchronous=FULL;
+  // secure_delete overwrites cleared proposed values instead of leaving them in free pages.
+  db.exec(`PRAGMA synchronous=FULL; PRAGMA secure_delete=ON;
     CREATE TABLE IF NOT EXISTS requests(id TEXT PRIMARY KEY, kind TEXT NOT NULL, secret TEXT NOT NULL,
       tier TEXT NOT NULL, baseVersion INTEGER NOT NULL, services TEXT NOT NULL, reason TEXT NOT NULL,
       requester TEXT NOT NULL, status TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL,
@@ -170,6 +187,9 @@ export function createLiveRequests({
       if (changed) log(id, actor, status, detail);
       return changed;
     });
+  // An approval interrupted by a crash may or may not have written. Never retry it blindly.
+  for (const item of db.prepare("SELECT id FROM requests WHERE status='Applying'").all())
+    finish(item.id, "Applying", "Unknown", "iris", "Interrupted during approval; check Secret Manager");
   function expire() {
     for (const item of db
       .prepare("SELECT id FROM requests WHERE status='Pending' AND expires<=?")
@@ -227,12 +247,15 @@ export function createLiveRequests({
 
     if (method === "GET" && path === "/api/secret-requests") {
       const map = known();
+      let unreadable = 0;
       const secrets = await Promise.all(
         [...map].map(async ([id, entry]) => {
           let version = null;
           try {
             version = await provider.latest(id);
-          } catch {}
+          } catch {
+            unreadable++;
+          }
           return { id, tier: entry.tier, services: entry.services, version };
         }),
       );
@@ -248,6 +271,7 @@ export function createLiveRequests({
         requester,
         approver,
         checkedAt: new Date(now()).toISOString(),
+        unreadable,
         requests: items.map((item) => view(item)),
         secrets,
         targets: [...new Set([...map.values()].flatMap((e) => e.services))].sort(),
