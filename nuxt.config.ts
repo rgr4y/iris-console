@@ -1,5 +1,14 @@
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
+import { execSync } from "node:child_process";
+// Stamped at build time and shown in the sidebar, so a stale release is obvious.
+const buildCommit = (() => {
+  try {
+    return execSync("git rev-parse --short HEAD", { encoding: "utf8" }).trim();
+  } catch {
+    return "unknown";
+  }
+})();
 const themeIcons = Array.from(
   readFileSync(
     new URL("./app/app.config.ts", import.meta.url),
@@ -9,6 +18,9 @@ const themeIcons = Array.from(
 );
 export default defineNuxtConfig({
   compatibilityDate: "2025-12-01",
+  runtimeConfig: {
+    public: { buildTime: new Date().toISOString(), buildCommit },
+  },
   ssr: false,
   hooks: {
     // Firefox applies default-src to speculative fetches. Load secondary views on demand.

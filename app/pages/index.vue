@@ -4,6 +4,11 @@ import signalDark from "~/assets/iris-dark.svg?url";
 import { useEventListener, useMediaQuery } from "@vueuse/core";
 import type { AccessPolicy, ConsoleChange } from "~~/shared/console";
 
+const build = useRuntimeConfig().public;
+const builtAt = new Date(String(build.buildTime)).toLocaleString(undefined, {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
 const { sounds, audioError, temporary, setSounds, prepare, play } =
   useFeedback();
 const {
@@ -374,6 +379,9 @@ watch(page, () => {
       <div class="text-xs text-muted px-1">
         Google Cloud
         <p class="mt-1 text-highlighted">notarydash · us-west1</p>
+        <p class="mt-3" :title="build.buildTime">
+          Built {{ builtAt }} · {{ build.buildCommit }}
+        </p>
       </div>
       <template #footer v-if="state.google"
         ><UButton
