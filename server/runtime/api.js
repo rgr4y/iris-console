@@ -158,49 +158,64 @@ export default defineEventHandler(async (event) => {
       check(body && typeof body === "object" && !Array.isArray(body));
     }
     if (path === "/api/notifications" || path.startsWith("/api/notifications/")) {
-      check(!url.search && preview === undefined && !live, 403, "Not available here");
-      check(
-        req.headers["x-iris-sandbox"] === undefined,
-        403,
-        "Leave the sandbox to manage notifications",
-      );
       const action = path.slice("/api/notifications".length).replace(/^\//, "");
-      if (runtime.ephemeral) {
-        check(actor === "admin", 403, "Only the fixture admin manages channels");
-        return await notificationsApi({
-          store: fixtureChannels,
-          method: req.method,
-          action,
-          body,
-          actor,
-          dryRun: true,
-        });
+      const probe = req.method === "GET" && action === "";
+      // A plain GET answers { allowed: false } instead of 403, so the Settings
+      // card can hide itself without a failed request in the browser console.
+      const deny = (ok, message) => {
+        if (!ok && probe) throw Object.assign(new Error(message), { hide: true });
+        check(ok, 403, message);
+      };
+      try {
+        deny(
+          !url.search && preview === undefined && !live &&
+            req.headers["x-iris-sandbox"] === undefined,
+          "Not available here",
+        );
+        if (runtime.ephemeral) {
+          deny(actor === "admin", "Only the fixture admin manages channels");
+          return {
+            allowed: true,
+            ...(await notificationsApi({
+              store: fixtureChannels,
+              method: req.method,
+              action,
+              body,
+              actor,
+              dryRun: true,
+            })),
+          };
+        }
+        const current =
+          valid && signed.expires > Date.now() && session(req, port).current === signed;
+        const email = current && signed.db.users[0].email;
+        deny(
+          Boolean(req.iris && requiresLogin && current && actor === "google"),
+          "Signed account required",
+        );
+        deny(
+          (process.env.IRIS_NOTIFY_ADMINS || "")
+            .split(",")
+            .map((item) => item.trim().toLowerCase())
+            .includes(String(email).toLowerCase()),
+          "Not a notification admin",
+        );
+        if (req.method !== "GET")
+          check(req.headers.origin === origin, 403, "Same-origin request required");
+        return {
+          allowed: true,
+          ...(await notificationsApi({
+            store: fileStore(channelFile()),
+            method: req.method,
+            action,
+            body,
+            actor: email,
+          })),
+        };
+      } catch (error) {
+        if (error.hide) return { allowed: false };
+        throw error;
       }
-      const current =
-        valid && signed.expires > Date.now() && session(req, port).current === signed;
-      const email = current && signed.db.users[0].email;
-      check(
-        req.iris && requiresLogin && current && actor === "google",
-        403,
-        "Signed account required",
-      );
-      check(
-        (process.env.IRIS_NOTIFY_ADMINS || "")
-          .split(",")
-          .map((item) => item.trim().toLowerCase())
-          .includes(String(email).toLowerCase()),
-        403,
-        "Not a notification admin",
-      );
-      if (req.method !== "GET")
-        check(req.headers.origin === origin, 403, "Same-origin request required");
-      return await notificationsApi({
-        store: fileStore(channelFile()),
-        method: req.method,
-        action,
-        body,
-        actor: email,
-      });
     }
     if (path === "/api/builds" || path.startsWith("/api/builds/")) {
       const action =

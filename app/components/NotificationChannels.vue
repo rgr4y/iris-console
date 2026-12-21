@@ -12,6 +12,7 @@ type Channel = {
   added: string;
 };
 type Settings = {
+  allowed: boolean;
   channels: Channel[];
   available: { telegram: boolean; apprise: boolean };
   dryRun: boolean;
@@ -40,7 +41,6 @@ async function api(path = "", body?: object): Promise<Settings & { result?: { st
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await response.json();
-  if (response.status === 403 && !body) hidden.value = true;
   if (!response.ok) throw new Error(data.error?.message || "Request failed");
   return data;
 }
@@ -77,9 +77,11 @@ async function add() {
 }
 onMounted(async () => {
   try {
-    settings.value = await api();
+    const data = await api();
+    if (data.allowed) settings.value = data;
+    else hidden.value = true;
   } catch (cause) {
-    if (!hidden.value) error.value = (cause as Error).message;
+    error.value = (cause as Error).message;
   }
 });
 const ready = (type: Channel["type"]) => settings.value?.available[type];

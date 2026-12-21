@@ -18,6 +18,7 @@ const destinations = {
   logs: "Recent log entries",
   storage: "Data and network inventory",
   access: "Developers",
+  requests: "Secret change requests",
   audit: "Operator activity",
   settings: "IAM permission check",
 };
