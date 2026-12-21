@@ -77,6 +77,12 @@ export default defineAppConfig({
         variant: 'outline'
       }
     },
+    // Solid neutral alerts render inverted (white on dark, black on light).
+    alert: {
+      defaultVariants: {
+        variant: 'subtle'
+      }
+    },
     input: {
       defaultVariants: {
         variant: 'subtle'
