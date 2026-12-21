@@ -61,6 +61,19 @@
 - Outcome: with no requests, `SecretRequests.vue` hides the header "New request" button and puts it in the `UEmpty` as a solid primary action, with a title and one line on what a request does. Without `secrets.request` the empty state shows only "No requests yet".
 - Verification: ui check, typecheck, build; full suite 319/319; empty state and the form it opens viewed in the browser pane.
 
+## 2026-12-21 — Live Jobs page with Execute (iris:jobs)
+
+- Outcome: `LiveJobs.vue` lists notarydash-migrate / artisan-up / artisan-down with purpose, last Cloud Run execution (status + zoned time + console link) and an Execute button; confirm modal names the job and its prod effect; the submitted run is followed live (7s polls, age + freshness badge) through to succeeded/failed/cancelled with a failure message; audit table shows actor and zoned times. Denied jobs show a disabled Execute and the reason.
+- Server: `job-provider.js` mints the runner token via `readerToken()` (impersonates `IRIS_JOB_RUNNER_EMAIL` from ADC; previously ADC had to *be* the runner, which fails on the local origin's user ADC) and adds `latest()` (Job.latestCreatedExecution). `jobs-live.js` returns per-job latest for granted jobs, `checkedAt`, and a shared audit trail with actor; `/status` is gated by the job grant instead of the original actor. Gates: IRIS_JOB_GRANTS allowlist (Policy Troubleshooter check removed by coordinator decision; no securityReviewer grant), session binding, confirm token, single dispatch.
+- IAM needed (coordinator): roles/run.invoker for iris-job-runner SA on the three job resources; run.jobs.get / executions.get / executions.list / operations.get on the SA. Env: IRIS_LIVE_JOBS=1 plus IRIS_JOB_* (docs/live-jobs.md).
+- Verification: unit tests (jobs-live, job-provider) pass; typecheck, ui check, build clean; tests/tunnel.test.js (browser, under shared lock) passes. Not verified: a real execution, the console execution URL shape, the runner's current custom-role permissions.
+## 2026-12-21 — Live secret requests (iris:requests)
+
+- Outcome: signed Google sessions route `/api/secret-requests` to `server/secret-requests-live.js`: SQLite requests + audit (0600, secure_delete), allowlists (`IRIS_SECRET_REQUESTERS`/`IRIS_SECRET_APPROVERS`), private tier map (`IRIS_SECRET_TIERS`), real latest versions, approve writes a version via the impersonated `IRIS_SECRET_WRITER`, Superseded/Expired/Unknown handling, notifications without values. `SecretRequests.vue` takes rights and identity from the live listing and fetches values on review. Sandbox flow unchanged.
+- Verification: `tests/secret-requests-live.test.js` 11/11 with a fake Secret Manager; sandbox, notify, runtime, ui tests; accessibility browser test 5/5; typecheck; build.
+- Not verified: the `api.js` route block (no signed-session harness), the live page in a browser, real Secret Manager/IAM.
+- Follow-up: nav gate in `useWorkspaceNav.ts` (shell slice) hides Requests for Google sessions; writer SA IAM per the coordinator note.
+
 ## 2026-12-21 — iris:shell: refresh-safe routes, breadcrumbs, Dev menu, live nav
 
 - Root cause (refresh bounced to Overview): the Google actor has no fixture permissions, so `#requests`/`#jobs` never entered the nav allowlist, and `#access`/QA pages depended on in-memory `dev`/`qa` flags; the watch in `useWorkspaceNav` then rewrote the hash to `#overview`.

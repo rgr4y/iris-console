@@ -296,6 +296,35 @@ export default defineEventHandler(async (event) => {
         isCurrentSession: () => session(req, port).current === signed,
       });
     }
+    // Live change requests: signed Google sessions only. Sandbox and QA keep the fixture flow.
+    if (
+      (path === "/api/secret-requests" || path.startsWith("/api/secret-requests/")) &&
+      valid &&
+      actor === "google" &&
+      preview === undefined &&
+      req.headers["x-iris-sandbox"] === undefined
+    ) {
+      const { handleLiveRequests, liveRequestsEnabled } = await import(
+        "../secret-requests-live.js"
+      );
+      if (!liveRequestsEnabled() && req.method === "GET" && path === "/api/secret-requests")
+        return { live: true, enabled: false, requests: [], secrets: [], targets: [] };
+      check(
+        req.iris && requiresLogin && !live && !runtime.ephemeral && !url.search,
+        403,
+        "Signed Google session required",
+      );
+      if (req.method !== "GET")
+        check(req.headers.origin === origin, 403, "Same-origin request required");
+      return await handleLiveRequests({
+        path,
+        method: req.method,
+        body,
+        email: signed.db.users[0].email,
+        current: () =>
+          signed.expires > Date.now() && session(req, port).current === signed,
+      });
+    }
     if (preview !== undefined) {
       check(
         signed.expires > Date.now() && session(req, port).current === signed,

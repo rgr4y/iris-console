@@ -1,6 +1,6 @@
 # Live Cloud Run jobs
 
-On the signed-in Overview, review a job, check the target and impact, and explicitly confirm execution. QA and the operations sandbox use fixtures. The Google login client requests only openid, email and profile.
+On the Jobs page, each job shows its last Cloud Run execution. Press Execute, check the target and impact, and explicitly confirm execution. QA and the operations sandbox use fixtures. The Google login client requests only openid, email and profile.
 
 | Job | Effect |
 | --- | --- |
@@ -12,7 +12,7 @@ All three target project notarydash in us-west1. Laravel maintenance mode affect
 
 ## Server configuration
 
-Set these values in the hosted Iris backend’s runtime environment. Use a dedicated service account through Application Default Credentials. The server verifies its email. The audit database needs a persistent, private directory writable by the Iris process.
+Set these values in the hosted Iris backend’s runtime environment. Iris calls Google as the dedicated runner service account: directly when Application Default Credentials already are that account, otherwise through a short-lived impersonated token (the ADC principal needs iam.serviceAccounts.getAccessToken on the runner, the same path as the Cloud Run inventory reader). The audit database needs a persistent, private directory writable by the Iris process.
 
     IRIS_LIVE_JOBS=1
     IRIS_JOB_PROJECT_NUMBER=<verified numeric project number>
@@ -22,7 +22,7 @@ Set these values in the hosted Iris backend’s runtime environment. Use a dedic
 
 Replace the example account and operator with the actual identities. In a shell, quote the entire JSON value. The verified numeric project identifier is required to track operations returned under either project identifier.
 
-Each operator needs an Iris grant for the exact job and an affirmative IAM Policy Troubleshooter decision for run.jobs.run on that job. Enable the Cloud Run and Policy Troubleshooter APIs. Give the backend enough policy visibility for these checks and scope its ability to run jobs to these three resources. Status reads require run.operations.get and run.executions.get. The backend sends an empty execution request body and uses the deployed job configuration. [Cloud Run execution API](https://docs.cloud.google.com/run/docs/reference/rest/v2/projects.locations.jobs/run) · [IAM check API](https://docs.cloud.google.com/policy-intelligence/docs/reference/policytroubleshooter/rest/v3/iam/troubleshoot)
+Each operator needs an Iris grant for the exact job in IRIS_JOB_GRANTS (signed-in Google email → allowed jobs). That allowlist is the operator gate; Iris does not check the operator's own IAM. Enable the Cloud Run API and scope the runner's ability to run jobs to these three resources. The runner needs run.jobs.run on each job (roles/run.invoker on the job resource), plus run.jobs.get for each job's last execution and run.operations.get and run.executions.get for status. The backend sends an empty execution request body and uses the deployed job configuration. [Cloud Run execution API](https://docs.cloud.google.com/run/docs/reference/rest/v2/projects.locations.jobs/run)
 
 ## Hosted service identity
 
@@ -34,4 +34,4 @@ Before enabling the hosted runner, configure durable audit storage. The current 
 
 ## Execution history
 
-Iris records dispatch before calling Google. A confirmation belongs to the signed-in session and expires after two minutes or at session expiry, whichever comes first. A repeated confirmation returns the original receipt. The audit database retains the operator, job, timestamps, observed state transitions and provider reference. On an unknown submission outcome, inspect Cloud Run execution history before reviewing another run. A confirmed successful Cloud Run execution reflects the job exit result. Check application health independently after changing maintenance mode.
+Iris records dispatch before calling Google. Operators with a job grant share the audit trail, which shows the actor on every run. A confirmation belongs to the signed-in session and expires after two minutes or at session expiry, whichever comes first. A repeated confirmation returns the original receipt. The audit database retains the operator, job, timestamps, observed state transitions and provider reference. On an unknown submission outcome, inspect Cloud Run execution history before reviewing another run. A confirmed successful Cloud Run execution reflects the job exit result. Check application health independently after changing maintenance mode.

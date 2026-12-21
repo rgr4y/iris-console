@@ -324,6 +324,8 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
   );
   let submissions = 0;
   const history = [];
+  // The run moves submitted -> running -> failed across status polls.
+  const transitions = ["running", "failed"];
   await page.route("**/api/live-jobs**", async (route) => {
     const request = route.request();
     const suffix = new URL(request.url()).pathname.replace(
@@ -337,17 +339,48 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
       submissions++;
       history.push({
         id: "run-1",
+        actor: "operator@example.invalid",
         job: "notarydash-migrate",
-        state: "succeeded",
+        state: "submitted",
+        hasOperation: true,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      });
+    }
+    if (suffix === "/status") {
+      assert.equal(request.postDataJSON().id, "run-1");
+      const state = transitions.shift() ?? "failed";
+      Object.assign(history[0], {
+        state,
+        updatedAt: Date.now(),
+        execution:
+          "projects/notarydash/locations/us-west1/jobs/notarydash-migrate/executions/notarydash-migrate-abc12",
       });
     }
     await route.fulfill({
       json:
         suffix === "/review"
           ? { token: "review-ticket" }
-          : suffix === "/execute"
+          : suffix === "/execute" || suffix === "/status"
             ? history[0]
-            : { jobs: [{ id: "notarydash-migrate", allowed: true }], history },
+            : {
+                checkedAt: Date.now(),
+                jobs: [
+                  {
+                    id: "notarydash-migrate",
+                    allowed: true,
+                    latest: {
+                      execution:
+                        "projects/notarydash/locations/us-west1/jobs/notarydash-migrate/executions/notarydash-migrate-old01",
+                      state: "succeeded",
+                      createdAt: "2026-12-20T18:00:00Z",
+                      completedAt: "2026-12-20T18:02:00Z",
+                    },
+                  },
+                  { id: "notarydash-artisan-down", allowed: false, latest: null },
+                ],
+                history,
+              },
     });
   });
   const checkedAt = new Date().toISOString();
@@ -386,31 +419,41 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
       },
     }),
   );
-  await page.route("**/api/secret-requests", (route) =>
-    route.fulfill({
+  // Live listing: no values; the review fetches them for one request.
+  const liveRequest = {
+    id: "req-1",
+    kind: "update",
+    secret: "APP_FLAG",
+    tier: "config",
+    baseVersion: 3,
+    services: [],
+    reason: "Route test",
+    requester: "someone@example.invalid",
+    status: "pending",
+    created: checkedAt,
+    expires: checkedAt,
+    notified: "nobody",
+  };
+  let valueFetches = 0;
+  await page.route("**/api/secret-requests**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/secret-requests/req-1") {
+      valueFetches++;
+      return route.fulfill({
+        json: { ...liveRequest, values: { current: "old-value", proposed: "new-value" } },
+      });
+    }
+    return route.fulfill({
       json: {
-        requests: [
-          {
-            id: "req-1",
-            kind: "update",
-            secret: "APP_FLAG",
-            tier: "config",
-            baseVersion: 3,
-            services: [],
-            reason: "Route test",
-            requester: "someone",
-            status: "pending",
-            created: checkedAt,
-            expires: checkedAt,
-            notified: "nobody",
-          },
-        ],
+        live: true,
+        me: "dev@example.invalid",
+        requests: [liveRequest],
         secrets: [],
         targets: [],
-        approver: false,
+        approver: true,
       },
-    }),
-  );
+    });
+  });
   await page.goto(base);
   const banner = page.getByRole("banner");
   const nav = page.getByRole("navigation", { name: "Workspace" });
@@ -465,8 +508,8 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
   assert.equal(new URL(page.url()).hash, "");
   for (const [hash, title, ready] of [
     ["requests", "Requests", page.getByText("APP_FLAG").first()],
-    ["requests/req-1", "Requests", page.getByRole("dialog", { name: "Review change request" })],
-    ["jobs", "Jobs", page.getByRole("button", { name: "Run migration", exact: true })],
+    ["requests/req-1", "Requests", page.getByRole("dialog", { name: "Review change request" }).getByText("new-value")],
+    ["jobs", "Jobs", page.getByRole("button", { name: "Execute notarydash-migrate", exact: true })],
     ["builds", "Builds", page.getByRole("button", { name: /b-111111/, pressed: true })],
     ["builds/us-west1/b-222222222", "Builds", page.getByRole("button", { name: /b-222222/, pressed: true })],
     ["admin", "Settings", heading.getByText("Settings")],
@@ -481,6 +524,9 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
     assert.deepEqual(trail.slice(0, 2), ["Workspace", title], hash);
     assert.equal(trail.length, hash.includes("/") ? 3 : 2, hash);
   }
+  // Reopening #requests/<id> goes through review(), which loads the values.
+  assert.ok(valueFetches >= 2, "values fetched on open and after reload");
+  assert.equal(await page.getByText("Values unavailable.").count(), 0);
   // Back/forward walk between drilled-in builds.
   await page.goto(base + "/#builds/us-west1/b-222222222");
   await page.getByRole("button", { name: /b-111111/ }).click();
@@ -491,8 +537,16 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
   await page.goto(base + "/#monitoring");
   await page.waitForURL(base + "/#overview");
   await nav.locator('a[href="#jobs"]').first().click();
+  // List: every job with its last execution (zoned time) and an Execute button.
+  const lastMigrate = page.getByTestId("last-notarydash-migrate");
+  await lastMigrate.getByText("notarydash-migrate-old01").waitFor();
+  assert.match(await lastMigrate.innerText(), /succeeded/);
+  assert.match(
+    await lastMigrate.innerText(),
+    /:\d{2}( [AP]M)? (UTC|GMT[+-]?\d*|[A-Z]{3,5})\b/,
+  );
   const migrate = page.getByRole("button", {
-    name: "Run migration",
+    name: "Execute notarydash-migrate",
     exact: true,
   });
   await migrate.click();
@@ -500,17 +554,30 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
     name: "Confirm production job",
   });
   await confirmJob.getByText("notarydash-migrate", { exact: true }).waitFor();
+  await confirmJob.getByText(/Runs immediately in production/).waitFor();
   await confirmJob.getByRole("button", { name: "Cancel" }).click();
   assert.equal(submissions, 0);
+  // Permission denial: no grant means a disabled Execute and a visible reason.
   assert.equal(
     await page
-      .getByRole("button", { name: "Enter maintenance mode" })
+      .getByRole("button", { name: "Execute notarydash-artisan-down" })
       .isDisabled(),
     true,
   );
+  await page.getByText("No run access for this job.").first().waitFor();
   await migrate.click();
-  await confirmJob.getByRole("button", { name: "Confirm execution" }).click();
-  await page.getByRole("cell", { name: "succeeded", exact: true }).waitFor();
+  const confirmRun = confirmJob.getByRole("button", {
+    name: "Execute notarydash-migrate",
+  });
+  // No double-submit: the confirm button goes away with the first click.
+  await confirmRun.click();
+  const active = page.getByTestId("active-run");
+  await active.getByText("notarydash-migrate: failed").waitFor({ timeout: 30000 });
+  await active.getByText(/The execution failed/).waitFor();
+  await active
+    .getByRole("link", { name: /notarydash-migrate-abc12/ })
+    .waitFor();
+  await page.getByRole("cell", { name: "operator@example.invalid" }).waitFor();
   assert.equal(submissions, 1);
 
   await nav.locator('a[href="#overview"]').first().click();
