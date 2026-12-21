@@ -33,7 +33,7 @@ export function createLiveJobs(filename, provider) {
     publicReceipt(
       db
         .prepare(
-          "SELECT id,job,state,execution,createdAt,updatedAt,(operation IS NOT NULL) AS hasOperation FROM runs WHERE id=?",
+          "SELECT id,actor,job,state,execution,createdAt,updatedAt,(operation IS NOT NULL) AS hasOperation FROM runs WHERE id=?",
         )
         .get(id),
     );
@@ -80,12 +80,16 @@ export function createLiveJobs(filename, provider) {
       const permissions = await Promise.all(
         jobs.map(async (id) => {
           try {
-            return {
-              id,
-              allowed: (await provider.authorize(actor.email, id)) === true,
-            };
+            if ((await provider.authorize(actor.email, id)) !== true)
+              return { id, allowed: false, latest: null };
+            // Last execution comes from Cloud Run, so runs started outside Iris show too.
+            const latest = await Promise.resolve(provider.latest?.(id)).catch(
+              () => undefined,
+            );
+            return { id, allowed: true, latest };
           } catch (error) {
-            if (error?.code === 403) return { id, allowed: false };
+            if (error?.code === 403)
+              return { id, allowed: false, latest: null };
             throw error;
           }
         }),
@@ -96,12 +100,12 @@ export function createLiveJobs(filename, provider) {
       );
       const history = db
         .prepare(
-          "SELECT id,job,state,execution,createdAt,updatedAt,(operation IS NOT NULL) AS hasOperation FROM runs WHERE actor=? ORDER BY createdAt DESC LIMIT 100",
+          "SELECT id,actor,job,state,execution,createdAt,updatedAt,(operation IS NOT NULL) AS hasOperation FROM runs ORDER BY createdAt DESC LIMIT 100",
         )
-        .all(actor.email)
+        .all()
         .filter((r) => allowed.has(r.job))
         .map(publicReceipt);
-      return { jobs: permissions, history };
+      return { jobs: permissions, history, checkedAt: Date.now() };
     }
     requireCondition(method === "POST", 405, "Method not allowed");
     let cache = sessions.get(signed);
@@ -189,8 +193,8 @@ export function createLiveJobs(filename, provider) {
       return receipt(id);
     }
     const row = db
-      .prepare("SELECT * FROM runs WHERE id=? AND actor=?")
-      .get(body.id, actor.email);
+      .prepare("SELECT * FROM runs WHERE id=?")
+      .get(body.id);
     requireCondition(row, 404, "Unknown execution");
     await authorize(row.job);
     if (

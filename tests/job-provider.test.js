@@ -82,3 +82,32 @@ test("retains uncertain and failed outcomes", async () => {
     assert.deepEqual(await api.status(job, operation), { state });
   }
 });
+test("reads the last execution of an allowlisted job only", async () => {
+  const api = createJobProvider(async (url, method) => {
+    assert.equal(method, "GET");
+    assert.ok(url.endsWith("/jobs/" + job));
+    return {
+      name: base + "/jobs/" + job,
+      latestCreatedExecution: {
+        name: execution,
+        createTime: "2026-12-21T10:00:00Z",
+        completionTime: "2026-12-21T10:01:00Z",
+        completionStatus: "EXECUTION_FAILED",
+      },
+    };
+  }, env);
+  assert.deepEqual(await api.latest(job), {
+    execution,
+    createdAt: "2026-12-21T10:00:00Z",
+    completedAt: "2026-12-21T10:01:00Z",
+    state: "failed",
+  });
+  await assert.rejects(api.latest("other"), { code: 404 });
+  const never = createJobProvider(async () => ({ name: base + "/jobs/" + job }), env);
+  assert.equal(await never.latest(job), null);
+  const wrong = createJobProvider(
+    async () => ({ name: base + "/jobs/notarydash-artisan-up" }),
+    env,
+  );
+  await assert.rejects(wrong.latest(job), { code: 502 });
+});

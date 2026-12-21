@@ -25,6 +25,10 @@ test("confirmation binds session, rechecks permission, persists outcome, and sub
         if (fail) throw Error();
         return "operation";
       },
+      latest: async (job) =>
+        job === "notarydash-migrate"
+          ? { execution: "fixture-latest", state: "failed" }
+          : null,
       status: async () => ({
         state: "succeeded",
         execution: "fixture-execution",
@@ -46,10 +50,17 @@ test("confirmation binds session, rechecks permission, persists outcome, and sub
       signed: s,
       isCurrentSession: () => current,
     });
+  const first = await call("");
   assert.deepEqual(
-    (await call("")).jobs.map((x) => x.allowed),
+    first.jobs.map((x) => x.allowed),
     [true, false, true],
   );
+  // Denied jobs never reach Cloud Run for their last execution.
+  assert.deepEqual(
+    first.jobs.map((x) => x.latest?.state ?? x.latest),
+    ["failed", null, null],
+  );
+  assert.equal(typeof first.checkedAt, "number");
   const { token } = await call("/review", { job: "notarydash-migrate" });
   await assert.rejects(call("/execute", { token }, other), { code: 409 });
   allow = false;
@@ -70,7 +81,8 @@ test("confirmation binds session, rechecks permission, persists outcome, and sub
   assert.equal(a.id, b.id);
   assert.equal(a.hasOperation, true);
   assert.equal(calls, 1);
-  await assert.rejects(call("/status", { id: a.id }, other), { code: 404 });
+  assert.equal(a.actor, "first@example.invalid");
+  await assert.rejects(call("/status", { id: "missing" }), { code: 404 });
   assert.equal((await call("/status", { id: a.id })).state, "succeeded");
   fail = true;
   const second = await call("/review", { job: "notarydash-artisan-down" });
@@ -86,6 +98,10 @@ test("confirmation binds session, rechecks permission, persists outcome, and sub
     false,
     true,
   ]);
-  assert.equal((await call("", undefined, other)).history.length, 0);
+  // Operators with the job grant share one audit trail, with the actor on every row.
+  assert.deepEqual(
+    (await call("", undefined, other)).history.map((r) => r.actor),
+    ["first@example.invalid", "first@example.invalid"],
+  );
   await assert.rejects(call("/review", { job: "unknown" }), { code: 400 });
 });

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { age, freshness, localTime } from "~/utils/time.mjs";
+import { useIntervalFn, useNow } from "@vueuse/core";
 const labels = {
   "notarydash-migrate": [
     "Run migration",
@@ -16,12 +18,50 @@ const labels = {
 type Job = keyof typeof labels;
 type Run = {
   id: string;
+  actor?: string;
   job: string;
   state: string;
-  execution?: string;
+  execution?: string | null;
+  createdAt?: number;
+  updatedAt?: number;
   hasOperation?: boolean | number;
 };
-type Snapshot = { enabled?: boolean; jobs: { id: string; allowed: boolean }[]; history: Run[] };
+type Latest = {
+  execution: string;
+  state: string;
+  createdAt: string | null;
+  completedAt: string | null;
+};
+type Snapshot = {
+  enabled?: boolean;
+  checkedAt?: number;
+  jobs: { id: string; allowed: boolean; latest?: Latest | null }[];
+  history: Run[];
+};
+const POLL_MS = 7000;
+const terminal = ["succeeded", "failed", "cancelled"];
+const stateColor = (state: string) =>
+  state === "succeeded"
+    ? "success"
+    : state === "failed"
+      ? "error"
+      : state === "cancelled" || state === "unknown"
+        ? "warning"
+        : "info";
+// ponytail: console URL shape is Cloud Run's executions detail page; verify on first real run.
+const consoleUrl = (execution?: string | null) =>
+  execution
+    ? "https://console.cloud.google.com/run/jobs/executions/details/us-west1/" +
+      execution.split("/").pop() +
+      "/tasks?project=notarydash"
+    : undefined;
+const now = useNow({ scheduler: (cb) => useIntervalFn(cb, 1000) });
+const active = ref<string>(),
+  polledAt = ref<number>();
+const activeRun = computed(() =>
+  data.value?.history.find((r) => r.id === active.value),
+);
+const jobInfo = (id: string) => data.value?.jobs.find((j) => j.id === id);
 const data = ref<Snapshot>(),
   error = ref(""),
   busy = ref(false),
@@ -51,6 +91,8 @@ async function refresh() {
   try {
     data.value = await request<Snapshot>();
     hidden.value = data.value.enabled === false;
+    // After a reload, keep following the newest run that is still in flight.
+    active.value ??= data.value.history.find(needsStatus)?.id;
   } catch (e) {
     if (controller.signal.aborted) return;
     hidden.value = (e as { status?: number }).status === 404;
@@ -81,7 +123,8 @@ async function execute() {
   token.value = "";
   open.value = false;
   try {
-    await request<Run>("/execute", { token: value });
+    const run = await request<Run>("/execute", { token: value });
+    active.value = run.id;
   } catch {
     error.value =
       "Could not confirm submission. Check the audit history before trying again.";
@@ -104,23 +147,28 @@ function schedule() {
     !controller.signal.aborted &&
     data.value?.history.some(needsStatus)
   )
-    timer = setTimeout(() => poll(false), 7000);
+    timer = setTimeout(() => poll(false), POLL_MS);
 }
 async function poll(manual: boolean) {
   if (polling) return;
   polling = true;
+  let finished = false;
   try {
     if (manual) await refresh();
     for (const run of data.value?.history ?? []) {
       if (!needsStatus(run) && !(manual && run.state === "unknown")) continue;
       try {
         const updated = await request<Run>("/status", { id: run.id });
+        finished ||= !terminal.includes(run.state) && terminal.includes(updated.state);
         Object.assign(run, updated);
+        polledAt.value = Date.now();
       } catch {
         if (!controller.signal.aborted)
           error.value = "Execution status unavailable. Refresh to check again.";
       }
     }
+    // A finished run changes the job's last execution, which comes from Cloud Run.
+    if (finished) await refresh();
   } finally {
     polling = false;
     schedule();
@@ -137,22 +185,101 @@ onBeforeUnmount(() => {
   <UCard v-if="!hidden">
     <div class="flex flex-wrap justify-between items-center gap-3">
       <h2 class="text-xl font-semibold">Production jobs</h2>
-      <UBadge color="warning">Live · us-west1</UBadge>
-    </div>
-    <UAlert v-if="error" color="warning" :title="error" class="my-3" />
-    <div class="grid gap-3 my-4 sm:grid-cols-3">
-      <div v-for="(copy, id) in labels" :key="id" class="space-y-2">
-        <code class="text-xs break-all">{{ id }}</code>
-        <p class="text-sm text-muted">{{ copy[1] }}</p>
-        <UButton
-          :disabled="
-            busy || !data?.jobs.some((j) => j.id === id && j.allowed === true)
-          "
-          @click="review(id)"
-          >{{ copy[0] }}</UButton
+      <div class="flex items-center gap-2 text-sm text-muted">
+        <span v-if="data?.checkedAt"
+          >Checked {{ localTime(data.checkedAt, { seconds: true, year: false }) }}
+          · {{ age(data.checkedAt, now.getTime()) }}</span
         >
+        <UBadge color="warning">Live · notarydash · us-west1</UBadge>
       </div>
     </div>
+    <UAlert v-if="error" color="warning" :title="error" class="my-3" />
+    <div class="grid gap-3 my-4 md:grid-cols-3">
+      <UCard v-for="(copy, id) in labels" :key="id" variant="subtle">
+        <div class="space-y-2">
+          <div class="flex justify-between items-start gap-2">
+            <div>
+              <p class="font-semibold">{{ copy[0] }}</p>
+              <code class="text-xs break-all">{{ id }}</code>
+            </div>
+            <UButton
+              color="warning"
+              :aria-label="'Execute ' + id"
+              :disabled="busy || jobInfo(id)?.allowed !== true"
+              @click="review(id)"
+              >Execute</UButton
+            >
+          </div>
+          <p class="text-sm text-muted">{{ copy[1] }}</p>
+          <p
+            v-if="data && jobInfo(id)?.allowed !== true"
+            class="text-sm text-error"
+          >
+            No run access for this job.
+          </p>
+          <div class="text-sm" :data-testid="'last-' + id">
+            <span class="text-muted">Last execution: </span>
+            <template v-if="jobInfo(id)?.latest">
+              <UBadge
+                :color="stateColor(jobInfo(id)!.latest!.state)"
+                variant="subtle"
+                >{{ jobInfo(id)!.latest!.state }}</UBadge
+              >
+              {{ localTime(jobInfo(id)!.latest!.createdAt) }}
+              <ULink
+                :to="consoleUrl(jobInfo(id)!.latest!.execution)"
+                target="_blank"
+                class="underline"
+                >{{ jobInfo(id)!.latest!.execution.split("/").pop() }}</ULink
+              >
+            </template>
+            <span v-else-if="jobInfo(id)?.latest === null">Never run</span>
+            <span v-else>Unavailable</span>
+          </div>
+        </div>
+      </UCard>
+    </div>
+    <UAlert
+      v-if="activeRun"
+      class="mb-4"
+      :color="stateColor(activeRun.state)"
+      variant="subtle"
+      :title="activeRun.job + ': ' + activeRun.state"
+      data-testid="active-run"
+    >
+      <template #description>
+        <p v-if="activeRun.state === 'failed'">
+          The execution failed. Check the execution logs before running it again.
+        </p>
+        <p v-else-if="activeRun.state === 'unknown' && !activeRun.hasOperation">
+          Submission outcome unknown. Check Cloud Run execution history before
+          running it again.
+        </p>
+        <p v-if="polledAt && !terminal.includes(activeRun.state)">
+          Status as of {{ localTime(polledAt, { seconds: true, year: false }) }}
+          · {{ age(polledAt, now.getTime()) }}
+          <UBadge
+            v-if="freshness(polledAt, POLL_MS, now.getTime()) !== 'fresh'"
+            :color="
+              freshness(polledAt, POLL_MS, now.getTime()) === 'stale'
+                ? 'warning'
+                : 'error'
+            "
+            >{{ freshness(polledAt, POLL_MS, now.getTime()) }}</UBadge
+          >
+        </p>
+        <p v-else-if="!terminal.includes(activeRun.state)">
+          Checking status every {{ POLL_MS / 1000 }}s…
+        </p>
+        <ULink
+          v-if="activeRun.execution"
+          :to="consoleUrl(activeRun.execution)"
+          target="_blank"
+          class="underline"
+          >{{ activeRun.execution }}</ULink
+        >
+      </template>
+    </UAlert>
     <div class="flex justify-between items-center">
       <h3 class="font-semibold">Execution audit</h3>
       <UButton variant="ghost" @click="poll(true)">Refresh</UButton>
@@ -163,12 +290,34 @@ onBeforeUnmount(() => {
       :columns="[
         { accessorKey: 'job', header: 'Job' },
         { accessorKey: 'state', header: 'Status' },
+        { accessorKey: 'actor', header: 'Actor' },
         { accessorKey: 'createdAt', header: 'Requested' },
         { accessorKey: 'updatedAt', header: 'Updated' },
-        { accessorKey: 'id', header: 'Request' },
         { accessorKey: 'execution', header: 'Execution' },
       ]"
-    />
+    >
+      <template #state-cell="{ row: { original: run } }">
+        <UBadge :color="stateColor(run.state)" variant="subtle">{{
+          run.state
+        }}</UBadge>
+      </template>
+      <template #createdAt-cell="{ row: { original: run } }">{{
+        localTime(run.createdAt, { seconds: true })
+      }}</template>
+      <template #updatedAt-cell="{ row: { original: run } }">{{
+        localTime(run.updatedAt, { seconds: true })
+      }}</template>
+      <template #execution-cell="{ row: { original: run } }">
+        <ULink
+          v-if="run.execution"
+          :to="consoleUrl(run.execution)"
+          target="_blank"
+          class="underline"
+          >{{ run.execution.split("/").pop() }}</ULink
+        >
+        <span v-else class="text-muted">{{ run.id }}</span>
+      </template>
+    </UTable>
     <p v-else class="text-sm text-muted">No execution history available.</p>
     <UModal
       v-model:open="open"
@@ -180,7 +329,12 @@ onBeforeUnmount(() => {
       "
       ><template #body
         ><div v-if="selected" class="space-y-3">
-          <p>Project <strong>notarydash</strong> · us-west1</p>
+          <UAlert
+            color="error"
+            variant="subtle"
+            title="Runs immediately in production: project notarydash, us-west1."
+          />
+          <p class="font-semibold">{{ labels[selected][0] }}</p>
           <code>{{ selected }}</code>
           <p>{{ labels[selected][1] }}</p>
         </div></template
@@ -192,8 +346,8 @@ onBeforeUnmount(() => {
             token = '';
           "
           >Cancel</UButton
-        ><UButton color="warning" :disabled="busy || !token" @click="execute"
-          >Confirm execution</UButton
+        ><UButton color="error" :disabled="busy || !token" @click="execute"
+          >Execute {{ selected }}</UButton
         ></template
       ></UModal
     >

@@ -1,10 +1,4 @@
-import {
-  BaseExternalAccountClient,
-  Compute,
-  GoogleAuth,
-  Impersonated,
-  JWT,
-} from "google-auth-library";
+import { readerToken } from "./run-inventory.js";
 
 const location = "projects/notarydash/locations/us-west1";
 const jobs = new Set([
@@ -22,26 +16,14 @@ function resource(job) {
   if (!jobs.has(job)) fail(404, "Unknown job");
   return location + "/jobs/" + job;
 }
-const auth = new GoogleAuth({
-  scopes: ["https://www.googleapis.com/auth/cloud-platform"],
-});
 async function googleRequest(url, method, data) {
   const expected = process.env.IRIS_JOB_RUNNER_EMAIL || "";
   if (!/^[a-z][a-z0-9-]+@notarydash\.iam\.gserviceaccount\.com$/.test(expected))
     fail(503, "Job runner is not configured");
   try {
-    const client = await auth.getClient();
-    let identity;
-    if (client instanceof JWT) identity = client.email;
-    else if (client instanceof Impersonated) identity = client.targetPrincipal;
-    else if (client instanceof BaseExternalAccountClient)
-      identity = client.getServiceAccountEmail();
-    else if (client instanceof Compute)
-      identity = (await auth.getCredentials()).client_email;
-    if (identity !== expected) fail(503, "Job runner identity mismatch");
+    // Impersonates the runner from ADC (or uses it directly when ADC is the runner).
     // Explicit fetch avoids automatic retry or authentication replay of jobs.run.
-    const token = (await client.getAccessToken()).token;
-    if (!token) fail(503, "Runner credential unavailable");
+    const token = await readerToken(expected);
     const res = await fetch(url, {
       method,
       headers: {
@@ -108,6 +90,30 @@ export function createJobProvider(request = googleRequest, env = process.env) {
         fail(403, "Job permission could not be verified");
       return true;
     },
+    async latest(job) {
+      const target = resource(job);
+      requireProjectNumber();
+      const data = await request(run + target, "GET");
+      if (!validChild(data.name, "jobs", new RegExp("^" + job + "$")))
+        fail(502, "Job target mismatch");
+      const last = data.latestCreatedExecution;
+      if (!last?.name) return null;
+      if (!validChild(last.name, "jobs/" + job + "/executions", /^[a-z0-9-]+$/))
+        fail(502, "Execution target mismatch");
+      return {
+        execution: last.name,
+        createdAt: last.createTime ?? null,
+        completedAt: last.completionTime ?? null,
+        state:
+          {
+            EXECUTION_SUCCEEDED: "succeeded",
+            EXECUTION_FAILED: "failed",
+            EXECUTION_CANCELLED: "cancelled",
+            EXECUTION_RUNNING: "running",
+            EXECUTION_PENDING: "pending",
+          }[last.completionStatus] ?? (last.completionTime ? "unknown" : "running"),
+      };
+    },
     async start(job) {
       const target = resource(job);
       requireProjectNumber();
@@ -152,3 +158,4 @@ const configured = () => (provider ??= createJobProvider());
 export const authorize = (email, job) => configured().authorize(email, job);
 export const start = (job) => configured().start(job);
 export const status = (job, operation) => configured().status(job, operation);
+export const latest = (job) => configured().latest(job);
