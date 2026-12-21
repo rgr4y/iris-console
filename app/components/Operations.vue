@@ -18,6 +18,7 @@ const isCompute = (resource: Resource) =>
 const hasFixedCapacity = (resource: Resource) =>
   /(^|[-_\/])(scheduler|reverb)($|[-_\/])/i.test(resource.id);
 
+const apiResource = ref<Resource | null>(null);
 const resources = computed(() =>
   props.state.resources.filter(
     (resource) => props.page === "jobs" ? resource.kind === "Job" : resource.kind !== "Job" && isCompute(resource) === (props.page === "services"),
@@ -150,6 +151,22 @@ watch(
 </script>
 
 <template>
+  <UModal
+    :open="!!apiResource"
+    :title="apiResource ? apiResource.id + ' · API response' : 'API response'"
+    :description="apiResource?.path ? 'GET ' + apiResource.path : undefined"
+    :ui="{ content: 'sm:max-w-3xl', description: 'font-mono text-xs wrap-anywhere' }"
+    @update:open="(open) => !open && (apiResource = null)"
+  >
+    <template #body>
+      <JsonResponse
+        v-if="apiResource"
+        :value="apiResource.raw"
+        copy
+        class="api-response"
+      />
+    </template>
+  </UModal>
   <UCard variant="subtle" v-if="page === 'services' || page === 'jobs' || page === 'storage'">
     <h2 class="text-base font-semibold mb-3">
       {{
@@ -173,26 +190,29 @@ watch(
         <span class="font-semibold">{{ row.original.id }}</span>
       </template>
       <template #detail-cell="{ row: { original: resource } }">
-        <span class="whitespace-normal wrap-anywhere">{{
-          resource.detail
-        }}</span>
-        <UCollapsible v-if="resource.raw" class="mt-1">
-          <UButton type="button" color="primary" variant="link" class="p-0">
-            API response
-          </UButton>
-          <template #content>
-            <small class="whitespace-normal wrap-anywhere"
-              >GET {{ resource.path }}</small
+        <div class="flex flex-wrap items-start gap-2 whitespace-normal">
+          <div class="min-w-20 grow basis-0 wrap-anywhere">
+            <span>{{
+              resource.detail
+            }}</span>
+            <small
+              v-if="page === 'services' && (resource.cpu || resource.memory)"
+              class="block text-muted"
             >
-            <JsonResponse :value="resource.raw" />
-          </template>
-        </UCollapsible>
-        <small
-          v-if="page === 'services' && (resource.cpu || resource.memory)"
-          class="block text-muted"
-        >
-          {{ [resource.cpu, resource.memory].filter(Boolean).join(" · ") }}
-        </small>
+              {{ [resource.cpu, resource.memory].filter(Boolean).join(" · ") }}
+            </small>
+          </div>
+          <UButton
+            v-if="resource.raw"
+            icon="i-heroicons-code-bracket"
+            color="neutral"
+            variant="ghost"
+            aria-label="API response"
+            :title="'API response for ' + resource.id"
+            class="shrink-0 ms-auto"
+            @click="apiResource = resource"
+          />
+        </div>
       </template>
       <template #state-cell="{ row: { original: resource } }">
         {{ resource.health?.status === "Healthy" ? "Running" : resource.health?.status ?? "Unknown" }}
@@ -418,6 +438,10 @@ watch(
 </template>
 
 <style scoped>
+.api-response :deep(.json-response) {
+  max-height: 65vh;
+  overflow: auto;
+}
 fieldset :deep(input[type="number"]) {
   max-width: 12rem;
 }

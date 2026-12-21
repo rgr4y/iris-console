@@ -172,7 +172,12 @@ test("table columns and actions fit narrow cards without a horizontal swipe", as
     await page.locator("table tbody tr").first().waitFor();
     if (route === "releases") await page.locator("table").nth(1).waitFor();
     if (route === "services")
+    {
       await page.getByRole("button", { name: "API response" }).first().click();
+      await page.getByRole("dialog").getByRole("button", { name: "Copy JSON" }).waitFor();
+      await page.keyboard.press("Escape");
+      await page.getByRole("dialog").waitFor({ state: "hidden" });
+    }
     await page.evaluate(() => document.fonts.ready);
     for (const width of [320, 390, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });

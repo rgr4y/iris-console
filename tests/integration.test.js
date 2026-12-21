@@ -247,7 +247,9 @@ test("Mock Google resources, least privilege and browser flows", async (t) => {
       .getByRole("button", { name: "API response", exact: true })
       .first()
       .click();
-    await verifyFormattedJson(page);
+    await verifyFormattedJson(page.getByRole("dialog"));
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
     await go("releases");
     if (width === 1440) {
       await page.getByText("Rollback", { exact: true }).first().click();
