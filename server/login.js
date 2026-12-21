@@ -120,8 +120,7 @@ export function session(req, port) {
         )
         .get(hash, Date.now()),
     );
-    if (!row || process.env.IRIS_LIVE_JOBS === "1")
-      return { key: undefined, current: undefined };
+    if (!row) return { key: undefined, current: undefined };
     if (!sessions.has(key))
       cache(key, publicOrigin, row, row.expires, newWorkspace);
   }
@@ -161,7 +160,6 @@ export async function beginOAuth(req, res, deps = {}) {
     previous: cookieValue(req, cookieName(req, "iris4786")),
     remember:
       redirect === publicOrigin &&
-      process.env.IRIS_LIVE_JOBS !== "1" &&
       new URL(req.url, redirect).searchParams.get("remember") === "1",
     verifier,
     nonce,
