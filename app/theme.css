@@ -5,9 +5,13 @@ body {
 button:not(:disabled) {
   cursor: pointer;
 }
-:focus-visible {
-  outline: 2px solid var(--ui-primary);
-  outline-offset: 2px;
+/* In the base layer so components that draw their own focus state (outline-none,
+   e.g. listbox and menu items) keep it instead of a ring clipped by their container. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--ui-primary);
+    outline-offset: 2px;
+  }
 }
 .dark .text-emerald-800 {
   color: var(--color-emerald-400);
@@ -170,7 +174,9 @@ html[data-motion="standard"] .iris-shimmer::after {
   --tint: inherit;
   background: light-dark(white, var(--ui-bg-muted));
 }
-.tint :is([data-slot="title"], h2) {
+/* Section headings take the accent; UEmpty's message (a header-slot title) stays neutral. */
+.tint
+  :is([data-slot="title"], h2, h3):not([data-slot="header"] > [data-slot="title"]) {
   display: flex;
   align-items: center;
   gap: 0.5rem;
