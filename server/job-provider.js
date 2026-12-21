@@ -7,8 +7,6 @@ const jobs = new Set([
   "notarydash-artisan-down",
 ]);
 const run = "https://run.googleapis.com/v2/";
-const troubleshoot =
-  "https://policytroubleshooter.googleapis.com/v3/iam:troubleshoot";
 function fail(code, message) {
   throw Object.assign(new Error(message), { code });
 }
@@ -64,7 +62,7 @@ export function createJobProvider(request = googleRequest, env = process.env) {
     validChild(name, "operations", /^[a-zA-Z0-9_-]+$/);
   return {
     async authorize(email, job) {
-      const target = resource(job);
+      resource(job);
       requireProjectNumber();
       let grants;
       try {
@@ -79,15 +77,7 @@ export function createJobProvider(request = googleRequest, env = process.env) {
         !grants[email].includes(job)
       )
         fail(403, "Missing job grant");
-      const result = await request(troubleshoot, "POST", {
-        accessTuple: {
-          principal: email,
-          fullResourceName: "//run.googleapis.com/" + target,
-          permission: "run.jobs.run",
-        },
-      });
-      if (result.overallAccessState !== "CAN_ACCESS")
-        fail(403, "Job permission could not be verified");
+      // The IRIS_JOB_GRANTS allowlist is the operator gate; the runner holds run.jobs.run.
       return true;
     },
     async latest(job) {

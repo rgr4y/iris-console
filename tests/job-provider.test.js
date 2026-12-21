@@ -11,30 +11,21 @@ const env = {
   IRIS_JOB_PROJECT_NUMBER: "123",
   IRIS_JOB_GRANTS: JSON.stringify({ [email]: [job] }),
 };
-test("requires a specific local grant and positive IAM result", async () => {
-  let count = 0;
-  const api = createJobProvider(async (url, method, body) => {
-    count++;
-    assert.equal(
-      url,
-      "https://policytroubleshooter.googleapis.com/v3/iam:troubleshoot",
-    );
-    assert.equal(method, "POST");
-    assert.equal(body.accessTuple.principal, email);
-    assert.equal(body.accessTuple.permission, "run.jobs.run");
-    assert.equal(
-      body.accessTuple.fullResourceName,
-      "//run.googleapis.com/projects/notarydash/locations/us-west1/jobs/" + job,
-    );
-    return { overallAccessState: count === 1 ? "CAN_ACCESS" : "UNKNOWN_INFO" };
+test("requires a specific local grant and makes no provider call to authorize", async () => {
+  const api = createJobProvider(async () => {
+    throw Error("authorize must not call Google");
   }, env);
   await assert.rejects(api.authorize(email, "notarydash-artisan-down"), {
     code: 403,
   });
   await assert.rejects(api.authorize("other", job), { code: 403 });
-  assert.equal(count, 0);
+  await assert.rejects(api.authorize(email, "unknown"), { code: 404 });
   assert.equal(await api.authorize(email, job), true);
-  await assert.rejects(api.authorize(email, job), { code: 403 });
+  await assert.rejects(
+    createJobProvider(async () => ({}), { ...env, IRIS_JOB_GRANTS: "{" })
+      .authorize(email, job),
+    { code: 503 },
+  );
 });
 test("submits each allowlisted job with empty body, reads only bound execution", async () => {
   const api = createJobProvider(async (url, method, body) => {
