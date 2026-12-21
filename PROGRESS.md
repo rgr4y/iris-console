@@ -44,3 +44,14 @@
 - Outcome: Compute detail drawer (`CloudRunInventory.vue`) leads with the status badge and "Cloud Run reports …", puts the zero-instances reason in its own warning `UAlert` inside the card, and lists details with small muted labels, highlighted values and hairlines between rows. Revision and image are monospace, secrets are badges, and ISO timestamps (`Updated`, `Created`…) go through `localTime()`. The name/email row in the account menu links to `#settings` (Profile), so Profile leaves the sidebar whenever that menu exists (Google sign-in, QA); in simulation there is no account menu and the sidebar keeps it.
 - Changed: `app/components/CloudRunInventory.vue`, `app/composables/useWorkspaceNav.ts`, `app/pages/index.vue`, `tests/login.test.js` (callout title lost its period), `tests/tunnel.test.js` (QA reaches Profile via the account menu).
 - Verification: ui check, typecheck, build; full suite 319/319. Drawer, account menu and Profile screenshotted in light and dark with a mocked Google session.
+
+## 2026-12-21 — Floating sandbox, remembered sandbox choices, small fixes
+
+- Outcome:
+  - Sandbox is a non-modal `UModal` window over the workspace instead of replacing it. Drag it by its title bar (wide screens; 120px of bar always stays reachable, never under the app header), resize from the corner, close with ✕, Escape or "Leave sandbox". Below 1024px it fills the screen under the header. The page underneath stays the one you came from (`useWorkspaceNav` no longer treats `#sandbox…` as a page).
+  - Sandbox remembers role, environment and destination per acting identity in `localStorage` (`iris.sandbox.<actor>`) and restores them on open; a role the server refuses is forgotten. Choosing a new environment still starts at its first destination.
+  - Alerts default to `subtle` (`app.config.ts`): neutral solid alerts rendered inverted (white on dark), e.g. Access's "Your own permissions are read-only."
+  - Access "Effective" pills use `subtle` like the IAM ceiling pills.
+  - Page subtitle no longer repeats the region in simulation; it shows only for Google sessions (session expiry).
+- Tests: sandbox tests scoped to the sandbox window (it is itself a dialog, and the page underneath can show the same regions).
+- Verification: ui check, typecheck, build; full suite 319/319. Desktop drag, dropdowns above the window, Escape close, reopen restoring Operator / Production checked in the browser pane; mobile at 375px; Access pills and subtitle viewed.

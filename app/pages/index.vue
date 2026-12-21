@@ -141,7 +141,8 @@ const accessState = computed(() => {
 });
 const identity = computed(() => {
   const data = state.value;
-  if (!data?.google) return "us-west1";
+  // The region already sits in the sidebar; only Google sessions have more to say.
+  if (!data?.google) return "";
   return [
     data.expires &&
       "Session expires " + localTime(data.expires),
@@ -491,7 +492,7 @@ watch(page, () => {
           <template #title>
             {{ title }}
           </template>
-          <template #description>{{ identity }}</template>
+          <template v-if="identity" #description>{{ identity }}</template>
           <template v-if="page === 'overview' && can('releases.read')" #links>
             <UButton
               to="#releases"
