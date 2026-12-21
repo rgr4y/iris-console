@@ -59,6 +59,10 @@ export default defineAppConfig({
       }
     },
     badge: {
+      // Status pills are labels, not copyable text.
+      slots: {
+        base: 'select-none'
+      },
       defaultVariants: {
         variant: 'outline'
       }
