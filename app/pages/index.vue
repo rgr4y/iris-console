@@ -588,32 +588,35 @@ watch(page, () => {
           />
           <template v-if="page === 'settings'">
             <NotificationChannels :state="state" />
-            <UCard class="mt-4">
-              <div
-                class="flex flex-wrap items-center justify-between gap-2 mb-4"
+            <UPageCard
+              variant="subtle"
+              description="Applies to this browser only."
+              :as="{ title: 'h2' }"
+              class="mt-4 tint"
+            >
+              <template #title
+                ><UIcon name="i-heroicons-adjustments-horizontal" class="size-4" />Interface
+                feedback</template
               >
-                <h2 class="font-semibold">Interface feedback</h2>
-                <UBadge variant="outline" color="neutral"
-                  >{{
-                    motion === "reduce" ? "Reduced motion" : "Standard motion"
-                  }}
-                  ·
-                  {{ preference === "system" ? "System" : "Override" }}</UBadge
-                >
-              </div>
-              <div class="flex flex-wrap gap-4 items-center justify-between">
-                <UFormField
-                  label="Motion"
-                  description="Control animations in this browser."
-                  class="basis-full"
-                >
-                  <USelect
-                    v-model="preference"
-                    :items="motionOptions"
-                    aria-label="Motion"
-                    class="mt-2 w-48"
-                  />
-                </UFormField>
+              <UFormField
+                label="Motion"
+                :description="
+                  (motion === 'reduce' ? 'Reduced motion' : 'Standard motion') +
+                  ' · ' +
+                  (preference === 'system' ? 'System' : 'Override')
+                "
+                orientation="horizontal"
+                class="max-sm:flex-col sm:items-center"
+              >
+                <USelect
+                  v-model="preference"
+                  :items="motionOptions"
+                  aria-label="Motion"
+                  class="w-44"
+                />
+              </UFormField>
+              <USeparator />
+              <div class="flex max-sm:flex-col max-sm:items-start sm:items-center justify-between gap-4">
                 <USwitch
                   :model-value="sounds"
                   label="Interface sounds"
@@ -621,7 +624,7 @@ watch(page, () => {
                   @update:model-value="setSounds"
                 />
                 <UButton
-                  variant="outline"
+                  variant="ghost"
                   color="neutral"
                   icon="i-heroicons-speaker-wave"
                   :disabled="!sounds"
@@ -629,15 +632,23 @@ watch(page, () => {
                   >Play sample</UButton
                 >
               </div>
-              <p v-if="temporary" class="mt-2 text-xs text-muted">
+              <p v-if="temporary" class="text-xs text-muted">
                 Browser storage is unavailable. This preference lasts until
                 reload.
               </p>
-            </UCard>
+            </UPageCard>
             <LazyIamCheck v-if="!state.google" :state="state" />
-            <UCard class="mt-4">
-              <h2 class="font-semibold mb-3">Effective permissions</h2>
-              <div class="flex flex-wrap gap-2">
+            <UPageCard
+              variant="subtle"
+              description="Actions this session can take."
+              :as="{ title: 'h2' }"
+              class="mt-4 tint tint-sky"
+            >
+              <template #title
+                ><UIcon name="i-heroicons-key" class="size-4" />Effective
+                permissions</template
+              >
+              <div v-if="state.permissions.length" class="flex flex-wrap gap-2">
                 <UBadge
                   v-for="key in state.permissions"
                   :key="key"
@@ -649,13 +660,11 @@ watch(page, () => {
                     ><code>{{ key }}</code></PermissionHelp
                   ></UBadge
                 >
-                <UEmpty
-                  v-if="!state.permissions.length"
-                  variant="naked"
-                  description="No effective permissions."
-                />
               </div>
-            </UCard>
+              <p v-else class="text-sm text-muted">
+                No effective permissions.
+              </p>
+            </UPageCard>
           </template>
         </div>
       </UMain>

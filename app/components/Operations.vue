@@ -383,18 +383,35 @@ watch(
     </UEmpty></UCard
   >
 
-  <UCard variant="subtle" v-else-if="page === 'settings'">
-    <h2 class="text-base font-semibold mb-3">Project settings</h2>
-    <UButton to="#sandbox/compute-settings" external variant="outline" class="mb-4">Environment workload groups · sandbox</UButton>
-    <dl class="grid grid-cols-1 sm:grid-cols-3 mb-0">
-      <dt>Project</dt>
-      <dd class="sm:col-span-2"><code>notarydash</code></dd>
-      <dt>Region</dt>
-      <dd class="sm:col-span-2"><code>us-west1</code></dd>
-      <dt>Access</dt>
-      <dd class="sm:col-span-2 mb-0">Local simulation</dd>
-    </dl></UCard
+  <UPageCard
+    v-else-if="page === 'settings'"
+    variant="subtle"
+    :as="{ title: 'h2' }"
+    class="tint tint-sky"
   >
+    <template #title
+      ><UIcon name="i-heroicons-cloud" class="size-4" />Project settings</template
+    >
+    <dl class="grid grid-cols-[7rem_1fr] gap-y-2 text-sm">
+      <dt class="text-muted">Project</dt>
+      <dd><code>notarydash</code></dd>
+      <dt class="text-muted">Region</dt>
+      <dd><code>us-west1</code></dd>
+      <dt class="text-muted">Access</dt>
+      <dd>Local simulation</dd>
+    </dl>
+    <USeparator />
+    <UFormField
+      label="Environment workload groups"
+      description="Edit per-environment compute groups in the sandbox."
+      orientation="horizontal"
+      class="max-sm:flex-col sm:items-center"
+    >
+      <UButton to="#sandbox/compute-settings" external variant="outline"
+        >Open in sandbox</UButton
+      >
+    </UFormField>
+  </UPageCard>
 </template>
 
 <style scoped>

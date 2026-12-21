@@ -152,3 +152,21 @@ html[data-motion="standard"] .iris-shimmer::after {
   from { transform: translateX(-100%); }
   85%, to { transform: translateX(100%); }
 }
+
+/* Settings sections reuse the Overview lane wash: a 7% accent tint with an accent heading. */
+.tint {
+  --tint: var(--ui-primary);
+  background: color-mix(in srgb, var(--tint) 7%, var(--ui-bg));
+}
+.tint-sky {
+  --tint: light-dark(#0369a1, #38bdf8);
+}
+.tint-secondary {
+  --tint: var(--ui-secondary);
+}
+.tint :is([data-slot="title"], h2) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--tint);
+}

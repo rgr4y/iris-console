@@ -44,10 +44,10 @@ async function run() {
 }
 </script>
 <template>
-  <UCard class="mt-4">
+  <UPageCard variant="subtle" class="mt-4 tint tint-sky">
     <div class="flex flex-col gap-3">
       <div class="flex flex-wrap items-center gap-2">
-        <h2 class="font-semibold">IAM permission check</h2>
+        <h2 class="font-semibold"><UIcon name="i-heroicons-shield-check" class="size-4" />IAM permission check</h2>
         <UBadge :color="live ? 'warning' : 'neutral'" variant="subtle">{{
           live ? "Live Google API" : "Fixture"
         }}</UBadge>
@@ -91,5 +91,5 @@ async function run() {
         >
       </div>
     </div>
-  </UCard>
+  </UPageCard>
 </template>
