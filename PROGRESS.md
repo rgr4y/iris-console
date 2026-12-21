@@ -20,3 +20,9 @@
 - Verification: ui check, typecheck, full `node --test` suite 316/317 — the one failure was the fixture server exiting during startup on :4797 under parallel load; `tests/accessibility.test.js` re-run alone passes 5/5. Viewed Overview, Compute, Jobs, Monitoring, Releases, Logs, Access, Requests, Audit, Settings, sandbox and a slideover in light; Overview and Access in dark.
 - Not checked: the signed-out login card (also a `UCard`, so it is tinted sky).
 - Note: the browser pane kept serving a stale JS chunk after rebuild on the same port; a new port fixed it.
+
+## 2026-12-21 — Monitoring selected metric tile
+
+- Root cause: the selected tile used `UButton color="neutral" variant="solid"`, which Nuxt UI renders as `bg-inverted` — black in light mode, white in dark. Pre-existing since the Nuxt migration.
+- Outcome: tiles stay `variant="subtle"`; the selected one switches to `color="primary"` (violet wash, primary text) in both modes. `aria-pressed` unchanged.
+- Verification: viewed light and dark; `tests/{accessibility,integration,run-inventory,tunnel}.test.js` 13/13.
