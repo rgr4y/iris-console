@@ -268,11 +268,6 @@ async function decide(decision: "approve" | "deny") {
       variant="naked"
       icon="i-heroicons-inbox"
       title="No requests yet"
-      :description="
-        canRequest
-          ? 'Ask for a secret or config change. It applies once an approver signs off.'
-          : undefined
-      "
       :actions="
         canRequest
           ? [
