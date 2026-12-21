@@ -44,7 +44,7 @@ async function run() {
 }
 </script>
 <template>
-  <UCard class="mt-4">
+  <UPageCard variant="subtle" class="mt-4">
     <div class="flex flex-col gap-3">
       <div class="flex flex-wrap items-center gap-2">
         <h2 class="font-semibold">IAM permission check</h2>
@@ -91,5 +91,5 @@ async function run() {
         >
       </div>
     </div>
-  </UCard>
+  </UPageCard>
 </template>

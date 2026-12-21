@@ -88,29 +88,26 @@ const ready = (type: Channel["type"]) => settings.value?.available[type];
 </script>
 
 <template>
-  <UCard v-if="!hidden" class="mt-4">
-    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-      <div>
-        <h2 class="font-semibold">Notifications</h2>
-        <p class="text-sm text-muted">
-          Where Iris sends approval requests. Delivery failures never block a
-          request.
-        </p>
-      </div>
-      <UBadge v-if="settings?.dryRun" variant="outline" color="neutral"
+  <UPageCard
+    v-if="!hidden"
+    variant="subtle"
+    description="Where Iris sends approval requests. Delivery failures never block a request."
+    :as="{ title: 'h2' }"
+    class="mt-4"
+  >
+    <template #title>
+      Notifications
+      <UBadge v-if="settings?.dryRun" variant="outline" color="neutral" class="ms-2"
         >Dry run</UBadge
       >
-    </div>
-    <UAlert v-if="error" color="error" :title="error" class="mb-4" />
-    <UAlert v-if="result" color="info" :title="result" class="mb-4" />
+    </template>
+    <UAlert v-if="error" color="error" :title="error" />
+    <UAlert v-if="result" color="info" :title="result" />
     <template v-if="settings">
-      <UEmpty
-        v-if="!settings.channels.length"
-        variant="naked"
-        icon="i-heroicons-bell"
-        description="No channels yet."
-      />
-      <div v-else class="divide-y divide-default mb-4">
+      <p v-if="!settings.channels.length" class="text-sm text-muted">
+        No channels yet. Add one below to get approval requests.
+      </p>
+      <div v-else class="divide-y divide-default">
         <div
           v-for="channel in settings.channels"
           :key="channel.id"
@@ -164,7 +161,7 @@ const ready = (type: Channel["type"]) => settings.value?.available[type];
         </UFormField>
         <UFormField
           :label="draft.type === 'telegram' ? 'Chat ID' : 'Apprise config key'"
-          :description="
+          :hint="
             draft.type === 'telegram'
               ? 'Numeric ID, or @channel'
               : 'Key on the Apprise server'
@@ -185,5 +182,5 @@ const ready = (type: Channel["type"]) => settings.value?.available[type];
         </UFormField>
       </div>
     </template>
-  </UCard>
+  </UPageCard>
 </template>
