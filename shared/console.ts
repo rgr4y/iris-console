@@ -38,7 +38,7 @@ export interface AuditRecord {
   actor: string;
   method: string;
   path: string;
-  status: "Applied" | "Rejected";
+  status: "Applied" | "Rejected" | "Requested" | "Approved" | "Denied";
   target: string;
   detail: string;
 }

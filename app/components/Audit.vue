@@ -22,7 +22,7 @@ const items = computed(() =>
     date: new Date(entry.time).toLocaleString(),
     description: entry.detail,
     icon:
-      entry.status === "Applied"
+      ["Applied", "Approved"].includes(entry.status)
         ? "i-heroicons-check"
         : "i-heroicons-lock-closed",
     entry,
@@ -41,7 +41,13 @@ const items = computed(() =>
     <UTimeline v-else :items="items" class="wrap-anywhere">
       <template #title="{ item }"
         ><UBadge
-          :color="item.entry.status === 'Applied' ? 'success' : 'warning'"
+          :color="
+            ['Applied', 'Approved'].includes(item.entry.status)
+              ? 'success'
+              : item.entry.status === 'Requested'
+                ? 'info'
+                : 'warning'
+          "
           variant="subtle"
           class="me-2"
           >{{ item.entry.status }}</UBadge

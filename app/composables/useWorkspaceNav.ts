@@ -10,6 +10,7 @@ const pages = [
   ["logs", "Logs", "command-line", "logs.read"],
   ["storage", "Inventory", "circle-stack", "inventory.read"],
   ["access", "Access", "users", "access.read"],
+  ["requests", "Requests", "inbox-arrow-down", "secrets.request"],
   ["audit", "Audit", "clock", "audit.read"],
   ["settings", "Settings", "cog-6-tooth"],
 ] as const;
@@ -27,7 +28,9 @@ export function useWorkspaceNav(state: Ref<ConsoleState | null>) {
             state.value?.permissions.includes(permission) ||
             (name === "access" && state.value?.google) ||
             (name === "storage" &&
-              state.value?.permissions.includes("secrets.list")),
+              state.value?.permissions.includes("secrets.list")) ||
+            (name === "requests" &&
+              state.value?.permissions.includes("secrets.approve")),
     ),
   );
   const active = computed(

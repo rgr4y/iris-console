@@ -1,4 +1,10 @@
 import { buildsApi } from "../build-api.js";
+import {
+  channelFile,
+  fileStore,
+  memoryStore,
+  notificationsApi,
+} from "../notify.js";
 import { runInventory } from "../run-inventory.js";
 import { createLab } from "../lab/engine.js";
 import { check, people } from "../policy.js";
@@ -12,6 +18,8 @@ import { createWorkspace } from "../workspace.js";
 let dispatch;
 const sandboxes = new WeakMap();
 const previews = new WeakMap();
+// Fixture listeners keep channels in memory and never deliver.
+const fixtureChannels = memoryStore();
 
 export default defineEventHandler(async (event) => {
   const { req, res } = event.node;
@@ -148,6 +156,51 @@ export default defineEventHandler(async (event) => {
       }
       body = JSON.parse(data);
       check(body && typeof body === "object" && !Array.isArray(body));
+    }
+    if (path === "/api/notifications" || path.startsWith("/api/notifications/")) {
+      check(!url.search && preview === undefined && !live, 403, "Not available here");
+      check(
+        req.headers["x-iris-sandbox"] === undefined,
+        403,
+        "Leave the sandbox to manage notifications",
+      );
+      const action = path.slice("/api/notifications".length).replace(/^\//, "");
+      if (runtime.ephemeral) {
+        check(actor === "admin", 403, "Only the fixture admin manages channels");
+        return await notificationsApi({
+          store: fixtureChannels,
+          method: req.method,
+          action,
+          body,
+          actor,
+          dryRun: true,
+        });
+      }
+      const current =
+        valid && signed.expires > Date.now() && session(req, port).current === signed;
+      const email = current && signed.db.users[0].email;
+      check(
+        req.iris && requiresLogin && current && actor === "google",
+        403,
+        "Signed account required",
+      );
+      check(
+        (process.env.IRIS_NOTIFY_ADMINS || "")
+          .split(",")
+          .map((item) => item.trim().toLowerCase())
+          .includes(String(email).toLowerCase()),
+        403,
+        "Not a notification admin",
+      );
+      if (req.method !== "GET")
+        check(req.headers.origin === origin, 403, "Same-origin request required");
+      return await notificationsApi({
+        store: fileStore(channelFile()),
+        method: req.method,
+        action,
+        body,
+        actor: email,
+      });
     }
     if (path === "/api/builds" || path.startsWith("/api/builds/")) {
       const action =

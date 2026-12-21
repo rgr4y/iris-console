@@ -6,7 +6,7 @@ import {
   mkdirSync,
 } from "node:fs";
 import { join } from "node:path";
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHash } from "node:crypto";
 import { people, sets, catalog, effective, check, edit } from "./policy.js";
 import { fixture, revisionList, short, job } from "./google.js";
 import { resources, stackResource } from "./fixtures.js";
@@ -20,11 +20,28 @@ export const initial = () => ({
   audit: [],
 });
 
+// Config-tier fixture secrets: one value per key, editable through requests.
+const configSecrets = {
+  "notarydash-prod-cfg-sms-dev": "false\n",
+  "notarydash-prod-cfg-queue-exports": "exports\n",
+  "notarydash-prod-cfg-filevine-mock": "true\n",
+};
+const requestTargets = [
+  "notarydash-web",
+  "notarydash-queue",
+  "notarydash-scheduler",
+  "notarydash-migrate",
+];
+const requestTtl = 72 * 3600 * 1000;
+const fingerprint = (value) =>
+  "sha256:" + createHash("sha256").update(value).digest("hex").slice(0, 12);
+
 export function createWorkspace({
   directory,
   liveProbe,
   ephemeral,
   isolatedSecrets,
+  now = Date.now,
 }) {
   const secretValues = new Map();
   for (const resource of resources.filter((row) => row.kind === "Secret")) {
@@ -38,6 +55,13 @@ export function createWorkspace({
         : new Map([[1, "Synthetic fixture value\n"]]),
     );
   }
+  for (const [id, value] of Object.entries(configSecrets))
+    secretValues.set(id, new Map([[1, value]]));
+  const configIds = new Set(Object.keys(configSecrets));
+  const tierOf = (id) => (configIds.has(id) ? "config" : "secret");
+  // Proposed values stay out of state.json, like a disabled Secret Manager version.
+  const proposals = new Map();
+  const requests = [];
   const live = Boolean(liveProbe);
   const file = directory && join(directory, "state.json");
   let shared =
@@ -126,6 +150,204 @@ export function createWorkspace({
           )
           .map(stackResource),
       };
+    }
+    if (path === "/api/secret-requests" || path.startsWith("/api/secret-requests/")) {
+      check(
+        (isolatedSecrets || ephemeral) && !live && !signed && !url.search,
+        403,
+        "Isolated fixture required",
+      );
+      check(
+        can("secrets.request") || can("secrets.approve"),
+        403,
+        "Missing permission: secrets.request",
+      );
+      const audit = (status, target, detail) => {
+        const next = structuredClone(db);
+        next.version++;
+        next.audit.unshift({
+          id: randomUUID(),
+          time: new Date(now()).toISOString(),
+          actor: actor.id,
+          method,
+          path,
+          status,
+          target,
+          detail,
+        });
+        next.audit = next.audit.slice(0, 250);
+        save(next);
+      };
+      for (const item of requests)
+        if (item.status === "Pending" && now() >= Date.parse(item.expires)) {
+          item.status = "Expired";
+          proposals.delete(item.id);
+        }
+      const current = (id) => Math.max(...secretValues.get(id).keys());
+      const view = (item) => {
+        const proposed = proposals.get(item.id);
+        const base =
+          item.kind === "update" && secretValues.get(item.secret)?.get(item.baseVersion);
+        const reveal =
+          can("secrets.approve") && item.tier === "config" && item.status === "Pending";
+        return {
+          ...item,
+          ...(proposed !== undefined && { proposed: fingerprint(proposed) }),
+          ...(reveal && {
+            values: { current: base || "", proposed: proposed ?? "" },
+          }),
+        };
+      };
+      if (method === "GET" && path === "/api/secret-requests") {
+        return {
+          requests: requests
+            .filter((item) => can("secrets.approve") || item.requester === actor.id)
+            .map(view),
+          secrets: [...secretValues.keys()].map((id) => ({
+            id,
+            tier: tierOf(id),
+            version: current(id),
+          })),
+          targets: requestTargets,
+          approver: can("secrets.approve"),
+        };
+      }
+      if (method === "POST" && path === "/api/secret-requests") {
+        allow("secrets.request");
+        const kind = body.kind;
+        const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+        check(
+          ["update", "add"].includes(kind) &&
+            typeof body.secret === "string" &&
+            typeof body.value === "string" &&
+            body.value.length > 0 &&
+            body.value.length <= 64 * 1024 &&
+            reason.length >= 3 &&
+            reason.length <= 500,
+          400,
+          "Invalid change request",
+        );
+        check(
+          !requests.some(
+            (item) => item.status === "Pending" && item.secret === body.secret,
+          ),
+          409,
+          "A request for this secret is already pending",
+        );
+        let item;
+        if (kind === "update") {
+          check(
+            Object.keys(body).length === 5 && Number.isSafeInteger(body.baseVersion),
+            400,
+            "Invalid change request",
+          );
+          const versions = secretValues.get(body.secret);
+          check(versions, 404, "Unknown secret");
+          check(body.baseVersion === current(body.secret), 409, "Secret version has changed");
+          check(
+            body.value !== versions.get(body.baseVersion),
+            409,
+            "Secret value is unchanged",
+          );
+          item = {
+            kind,
+            secret: body.secret,
+            tier: tierOf(body.secret),
+            baseVersion: body.baseVersion,
+            services: [],
+          };
+        } else {
+          check(
+            Object.keys(body).length === 6 &&
+              /^notarydash-prod-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(body.secret) &&
+              body.secret.length <= 80 &&
+              ["config", "secret"].includes(body.tier) &&
+              Array.isArray(body.services) &&
+              body.services.length > 0 &&
+              new Set(body.services).size === body.services.length &&
+              body.services.every((name) => requestTargets.includes(name)),
+            400,
+            "Invalid change request",
+          );
+          check(!secretValues.has(body.secret), 409, "Secret already exists");
+          item = {
+            kind,
+            secret: body.secret,
+            tier: body.tier,
+            baseVersion: 0,
+            services: [...body.services].sort(),
+          };
+        }
+        const created = now();
+        item = {
+          id: randomUUID(),
+          ...item,
+          reason,
+          requester: actor.id,
+          status: "Pending",
+          created: new Date(created).toISOString(),
+          expires: new Date(created + requestTtl).toISOString(),
+          notified: "Notification channels (sandbox: not sent)",
+        };
+        proposals.set(item.id, body.value);
+        requests.unshift(item);
+        audit(
+          "Requested",
+          item.secret,
+          (kind === "add" ? "Add " + item.tier + " secret" : "Update from v" + item.baseVersion) +
+            " · " + reason,
+        );
+        return view(item);
+      }
+      const match = /^\/api\/secret-requests\/([0-9a-f-]{36})\/(approve|deny)$/.exec(path);
+      check(match && method === "POST", 404, "Unknown request");
+      allow("secrets.approve");
+      const [, id, decision] = match;
+      const item = requests.find((entry) => entry.id === id);
+      check(item, 404, "Unknown request");
+      check(item.status === "Pending", 409, "Request is " + item.status.toLowerCase());
+      check(item.requester !== actor.id, 403, "You cannot decide your own request");
+      const note = typeof body.note === "string" ? body.note.trim() : "";
+      check(
+        Object.keys(body).every((key) => key === "note" || key === "confirm") &&
+          note.length <= 500 &&
+          (decision === "deny" || body.confirm === true),
+        400,
+        "Invalid decision",
+      );
+      const value = proposals.get(id);
+      if (decision === "approve") {
+        if (item.kind === "update") {
+          if (current(item.secret) !== item.baseVersion) {
+            item.status = "Superseded";
+            proposals.delete(id);
+            check(false, 409, "Secret changed since the request. Ask for a new request.");
+          }
+          secretValues.get(item.secret).set(item.baseVersion + 1, value);
+          item.appliedVersion = item.baseVersion + 1;
+        } else {
+          check(!secretValues.has(item.secret), 409, "Secret already exists");
+          secretValues.set(item.secret, new Map([[1, value]]));
+          if (item.tier === "config") configIds.add(item.secret);
+          item.appliedVersion = 1;
+        }
+      }
+      proposals.delete(id);
+      item.status = decision === "approve" ? "Approved" : "Denied";
+      item.decidedBy = actor.id;
+      item.decided = new Date(now()).toISOString();
+      if (note) item.note = note;
+      audit(
+        item.status,
+        item.secret,
+        (decision === "approve"
+          ? "Applied v" + item.appliedVersion +
+            (item.services.length ? " to " + item.services.join(", ") : "")
+          : "Proposed value destroyed") +
+          " · requested by " + item.requester +
+          (note ? " · " + note : ""),
+      );
+      return view(item);
     }
     if (path.startsWith("/api/secrets/")) {
       check(

@@ -547,6 +547,11 @@ watch(page, () => {
             v-else-if="page === 'audit' && state.audit"
             :entries="state.audit"
           />
+          <LazySecretRequests
+            v-else-if="page === 'requests'"
+            :state="state"
+            @refresh="refresh(state.actor)"
+          />
           <LazyOperations
             v-else-if="
               page === 'services' ||
@@ -567,6 +572,7 @@ watch(page, () => {
             title="This view is unavailable for your session."
           />
           <template v-if="page === 'settings'">
+            <NotificationChannels :state="state" />
             <UCard class="mt-4">
               <div
                 class="flex flex-wrap items-center justify-between gap-2 mb-4"

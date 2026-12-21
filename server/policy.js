@@ -7,6 +7,8 @@ export const catalog = {
   "secrets.list": "List secret names only",
   "secrets.reveal": "Reveal fixture secret versions",
   "secrets.edit": "Create fixture secret versions",
+  "secrets.request": "Request a secret or config change for approval",
+  "secrets.approve": "Approve or deny other people's secret change requests",
   "releases.read": "Inspect builds and revisions",
   "releases.rollback": "Route web traffic to an existing revision",
   "jobs.run": "Execute the fixed migration job without overrides",
@@ -25,7 +27,7 @@ const all = Object.keys(catalog);
 const operator = all.filter(
   (key) =>
     !key.startsWith("access.") &&
-    !["secrets.reveal", "secrets.edit"].includes(key),
+    !["secrets.reveal", "secrets.edit", "secrets.approve"].includes(key),
 );
 function person(id, name, base, groups, grants = []) {
   return {
@@ -47,18 +49,21 @@ export const people = [
     ),
     ["Observer", "Diagnostics"],
   ),
-  person("sam", "Sam · Operator", operator, [
-    "Observer",
-    "Diagnostics",
-    "Capacity",
-    "Delivery",
-  ]),
+  person(
+    "sam",
+    "Sam · Operator",
+    operator,
+    ["Observer", "Diagnostics", "Capacity", "Delivery"],
+    ["secrets.request"],
+  ),
   person("lee", "Lee · Viewer", sets.Observer, ["Observer"]),
   person("admin", "Rob · Admin", all, Object.keys(sets), [
     "access.read",
     "access.update",
     "secrets.reveal",
     "secrets.edit",
+    "secrets.request",
+    "secrets.approve",
   ]),
 ];
 export function effective(user) {
