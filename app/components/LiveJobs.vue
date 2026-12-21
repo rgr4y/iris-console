@@ -200,7 +200,7 @@ onBeforeUnmount(() => {
           <div class="flex justify-between items-start gap-2">
             <div>
               <p class="font-semibold">{{ copy[0] }}</p>
-              <code class="text-xl break-all">{{ id }}</code>
+              <code class="text-xs break-all">{{ id }}</code>
             </div>
             <UButton
               color="warning"
