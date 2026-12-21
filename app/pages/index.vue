@@ -484,7 +484,7 @@ watch(page, () => {
       </template>
     </UNavigationMenu>
     <UDashboardPanel class="min-h-0">
-      <UMain class="min-w-0 w-full max-w-[1350px] mx-auto p-4 sm:p-8 xl:px-11">
+      <UMain class="min-w-0 w-full max-w-[1690px] mx-auto p-4 sm:p-8 xl:px-11">
         <UBreadcrumb :items="crumbs" class="mb-4" />
         <UPageHeader
           :ui="{
