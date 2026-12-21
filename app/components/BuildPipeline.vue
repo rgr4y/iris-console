@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { useEventListener } from "@vueuse/core";
+import { age, freshness, localTime } from "~/utils/time.mjs";
+import { useEventListener, useIntervalFn, useNow } from "@vueuse/core";
 type Trigger = {
   id: string;
   name: string;
@@ -118,6 +119,17 @@ const rows = computed(
       ) ?? [],
 );
 const running = computed(() => rows.value.filter((b) => active(b.status)));
+// Polling expects a new check every 12s while builds run, 45s otherwise.
+const now = useNow({ scheduler: (cb) => useIntervalFn(cb, 5000) });
+const staleness = computed(() =>
+  data.value
+    ? freshness(
+        data.value.checkedAt,
+        running.value.length ? 12000 : 45000,
+        now.value.getTime(),
+      )
+    : "fresh",
+);
 const current = computed(
   () => rows.value.find((b) => b.key === selected.value) ?? rows.value[0],
 );
@@ -127,15 +139,7 @@ const warnings = computed(() =>
     .filter(Boolean)
     .join(" · "),
 );
-const date = (s?: string) =>
-  s
-    ? new Date(s).toLocaleString(undefined, {
-        month: "short",
-        day: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-      })
-    : "Time unavailable";
+const date = (s?: string) => localTime(s, { year: false });
 const stages = computed(() => {
   const b = current.value;
   if (!b) return [];
@@ -299,7 +303,19 @@ async function submit() {
         </p>
         <p class="text-sm text-muted" v-if="data">
           {{ data.project }} · {{ polling ? "Auto-refresh on" : "Paused" }} ·
-          {{ new Date(data.checkedAt).toLocaleTimeString() }}
+          {{ localTime(data.checkedAt, { seconds: true, year: false }) }}
+          <UBadge
+            v-if="staleness !== 'fresh'"
+            :color="staleness === 'expired' ? 'error' : 'warning'"
+            variant="subtle"
+            icon="i-heroicons-clock"
+            class="ms-1"
+            :label="
+              (staleness === 'expired' ? 'Out of date' : 'Stale') +
+              ' · updated ' +
+              age(data.checkedAt, now.getTime())
+            "
+          />
         </p>
       </div>
       <div class="flex gap-2">

@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { localTime } from "~/utils/time.mjs";
 import type { ConsoleState, Resource } from "~~/shared/console";
 import { useResizeObserver } from "@vueuse/core";
 const { motion } = useMotionPreference();
 const props = defineProps<{
-  state: Pick<ConsoleState, "resources">;
+  state: Pick<ConsoleState, "resources" | "loadedAt">;
   destinations?: string[];
   canViewCompute?: boolean;
 }>();
@@ -452,6 +453,10 @@ function fields(slot: StackSlot) {
           <dl class="grid grid-cols-2 gap-x-3 gap-y-2">
             <dt class="text-muted">Simulated status</dt>
             <dd>{{ selected.status }}</dd>
+            <template v-if="state.loadedAt">
+              <dt class="text-muted">As of</dt>
+              <dd>{{ localTime(state.loadedAt, { seconds: true }) }}</dd>
+            </template>
             <dt class="text-muted">Capacity</dt>
             <dd>{{ selected.count }}</dd>
             <dt class="text-muted">Resource</dt>

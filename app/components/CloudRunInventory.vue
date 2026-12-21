@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { localTime } from "~/utils/time.mjs";
 type Item = {
   name: string;
   status: string;
@@ -84,7 +85,7 @@ function count(item: Item) {
 const data = shallowRef<Inventory>();
 const busy = ref(false);
 const error = ref("");
-const clock = (timestamp: string) => new Date(timestamp).toLocaleString();
+const clock = (timestamp: string) => localTime(timestamp);
 const controller = new AbortController();
 async function refresh() {
   if (busy.value) return;

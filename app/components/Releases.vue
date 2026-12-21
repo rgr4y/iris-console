@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { utcTime } from "~/utils/time.mjs";
 import type { ConsoleState, ReleaseChange } from "~~/shared/console";
 const props = defineProps<{
   state: ConsoleState;
@@ -179,6 +180,11 @@ function review(action: ReleaseChange["action"], resource: string) {
     >
       <template #id-cell="{ row }">
         <code class="font-semibold">{{ row.original.id }}</code>
+      </template>
+      <template #createTime-cell="{ row }">
+        <span class="text-nowrap text-muted">{{
+          utcTime(row.original.createTime)
+        }}</span>
       </template>
       <template #status-cell="{ row }">
         <UBadge

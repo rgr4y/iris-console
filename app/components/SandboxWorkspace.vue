@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { localTime } from "~/utils/time.mjs";
 import { resourceForm } from "~/utils/resourceForm";
 import type { Resource } from "~~/shared/console";
 import { useEventListener, useMediaQuery } from "@vueuse/core";
@@ -1072,7 +1073,7 @@ watch(
           class="py-2 border-b border-default last:border-0 text-sm"
         >
           <strong>{{ event.action }}</strong> · {{ event.result }}
-          <span class="text-muted">{{ event.time }} · {{ event.detail }}</span>
+          <span class="text-muted">{{ localTime(event.time) }} · {{ event.detail }}</span>
         </div></UCard
       ></template
     >

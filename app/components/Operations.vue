@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { utcTime } from "~/utils/time.mjs";
 import type { ConsoleState, Resource, ScaleChange } from "~~/shared/console";
 const props = defineProps<{
   page: "jobs" | "services" | "storage" | "logs" | "settings" | "admin";
@@ -337,7 +338,9 @@ watch(
       :columns="logColumns"
     >
       <template #time-cell="{ row }">
-        <span class="font-mono text-nowrap">{{ row.original.time }}</span>
+        <span class="font-mono text-nowrap">{{
+          utcTime(row.original.time, { seconds: true })
+        }}</span>
       </template>
       <template #severity-cell="{ row }">
         <UBadge

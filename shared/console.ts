@@ -54,6 +54,8 @@ export interface Session extends Partial<AccessPolicy> {
   permissions: string[];
   permissionHelp?: Record<string, string>;
   serving?: string;
+  /** When this browser received the snapshot (ISO, set client-side). */
+  loadedAt?: string;
   audit?: AuditRecord[];
   resources: Resource[];
 }

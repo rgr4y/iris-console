@@ -1,3 +1,4 @@
+import { utcTime } from "./time.mjs";
 import type { ConsoleState, ConsoleChange, Session } from "~~/shared/console";
 
 type InventoryItem = { name: string };
@@ -181,7 +182,7 @@ export async function load(
       id: short(item.name),
       title: item.annotations["iris.example/title"],
       commit: item.labels["commit-sha"],
-      time: new Date(item.createTime).toISOString().slice(11, 16) + " UTC",
+      time: utcTime(item.createTime),
       serving: short(item.name) === state.serving,
     }));
     if (!state.google)

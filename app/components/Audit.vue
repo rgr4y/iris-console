@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { localTime } from "~/utils/time.mjs";
 import type { AuditRecord } from "~~/shared/console";
 const props = defineProps<{ entries: AuditRecord[] }>();
 function scalingObject(detail: string) {
@@ -19,7 +20,7 @@ function scalingObject(detail: string) {
 const items = computed(() =>
   props.entries.map((entry) => ({
     title: entry.actor + " · " + entry.target,
-    date: new Date(entry.time).toLocaleString(),
+    date: localTime(entry.time),
     description: entry.detail,
     icon:
       ["Applied", "Approved"].includes(entry.status)

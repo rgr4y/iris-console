@@ -44,7 +44,7 @@ export function useConsoleSession(
       expiry = setTimeout(expire, snapshot.expires - Date.now());
     }
     if (!qa.value) lastActor.save(actor);
-    state.value = snapshot;
+    state.value = { ...snapshot, loadedAt: new Date().toISOString() };
   }
   async function perform(work: () => Promise<void>, onFailure?: () => void) {
     if (busy.value) return;

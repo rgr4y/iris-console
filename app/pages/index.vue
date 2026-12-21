@@ -1,14 +1,12 @@
 <script setup lang="ts">
+import { localTime } from "~/utils/time.mjs";
 import signalLight from "~/assets/iris.svg?url";
 import signalDark from "~/assets/iris-dark.svg?url";
 import { useEventListener, useMediaQuery } from "@vueuse/core";
 import type { AccessPolicy, ConsoleChange } from "~~/shared/console";
 
 const build = useRuntimeConfig().public;
-const builtAt = new Date(String(build.buildTime)).toLocaleString(undefined, {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
+const builtAt = localTime(String(build.buildTime));
 const { sounds, audioError, temporary, setSounds, prepare, play } =
   useFeedback();
 const {
@@ -102,7 +100,7 @@ const identity = computed(() => {
   if (!data?.google) return "us-west1";
   return [
     data.expires &&
-      "Session expires " + new Date(data.expires).toLocaleString(),
+      "Session expires " + localTime(data.expires),
   ]
     .filter(Boolean)
     .join(" · ");

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { localTime } from "~/utils/time.mjs";
 import type { ConsoleState } from "~~/shared/console";
 
 type Request = {
@@ -70,7 +71,7 @@ const statusColor = (status: string) =>
       : status === "Denied"
         ? "error"
         : "neutral";
-const when = (iso: string) => new Date(iso).toLocaleString();
+const when = (iso: string) => localTime(iso);
 const columns = [
   { accessorKey: "secret", header: "Secret" },
   { accessorKey: "requester", header: "Requested by" },
