@@ -120,6 +120,7 @@ export default defineNuxtConfig({
           "arrow-path",
           "cloud",
           "inbox-arrow-down",
+          "user-circle",
           "inbox",
           "bell",
           "plus",

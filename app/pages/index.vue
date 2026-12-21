@@ -25,7 +25,7 @@ const {
   logout,
   start,
 } = useConsoleSession(prepare);
-const { page, title, items, dev } = useWorkspaceNav(state);
+const { page, title, items, grouped, dev } = useWorkspaceNav(state);
 const { motion, preference } = useMotionPreference();
 const motionOptions = [
   { label: "Follow system", value: "system" },
@@ -370,7 +370,7 @@ watch(page, () => {
         </div>
       </template>
       <UNavigationMenu
-        :items="items"
+        :items="grouped"
         aria-label="Workspace"
         orientation="vertical"
         :ui="{ link: 'px-3 py-2.5 gap-3', list: 'space-y-1' }"
@@ -411,7 +411,14 @@ watch(page, () => {
       >
       <template #list-leading>
         <UDropdownMenu
-          :items="items.map(({ ui, ...item }) => item)"
+          :items="
+            grouped.map((group) =>
+              group.map((item) => {
+                const { ui, ...rest } = item as typeof item & { ui?: unknown };
+                return rest;
+              }),
+            )
+          "
           :content="{ align: 'start' }"
           :external-icon="false"
         >

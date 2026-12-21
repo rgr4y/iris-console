@@ -1,19 +1,27 @@
 import { useEventListener } from "@vueuse/core";
 import type { ConsoleState } from "~~/shared/console";
+// Order follows the groups below: daily, infrastructure, observability, admin, you.
 const pages = [
   ["overview", "Overview", "squares-2x2"],
+  ["requests", "Requests", "inbox-arrow-down", "secrets.request"],
   ["builds", "Builds", "cube", "builds.read"],
   ["services", "Compute", "server", "compute.read"],
   ["jobs", "Jobs", "command-line", "inventory.read"],
-  ["monitoring", "Monitoring", "chart-bar", "metrics.read"],
   ["releases", "Releases", "square-3-stack-3d", "releases.read"],
-  ["logs", "Logs", "command-line", "logs.read"],
   ["storage", "Inventory", "circle-stack", "inventory.read"],
+  ["monitoring", "Monitoring", "chart-bar", "metrics.read"],
+  ["logs", "Logs", "command-line", "logs.read"],
   ["access", "Access", "users", "access.read"],
-  ["requests", "Requests", "inbox-arrow-down", "secrets.request"],
   ["audit", "Audit", "clock", "audit.read"],
-  ["settings", "Settings", "cog-6-tooth"],
+  ["settings", "Profile", "user-circle"],
 ] as const;
+const groups: [string, string[]][] = [
+  ["", ["overview", "requests"]],
+  ["", ["builds", "services", "jobs", "releases", "storage"]],
+  ["Observability", ["monitoring", "logs"]],
+  ["Admin", ["access", "audit"]],
+  ["", ["settings"]],
+];
 const current = () => location.hash.slice(1) || "overview";
 export function useWorkspaceNav(state: Ref<ConsoleState | null>) {
   const hash = ref(current());
@@ -74,5 +82,18 @@ export function useWorkspaceNav(state: Ref<ConsoleState | null>) {
       location.hash = "overview";
   });
   useHead({ title: () => title.value + " · Iris" });
-  return { page, title, items, dev };
+  // Sidebar and mobile menu: labelled groups, empty groups dropped.
+  const grouped = computed(() =>
+    groups
+      .map(([label, names]) => {
+        const members = items.value.filter((item) =>
+          names.includes(item.to.slice(1)),
+        );
+        return members.length && label
+          ? [{ label, type: "label" as const }, ...members]
+          : members;
+      })
+      .filter((group) => group.length),
+  );
+  return { page, title, items, grouped, dev };
 }

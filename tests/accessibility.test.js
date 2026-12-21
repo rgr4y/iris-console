@@ -315,7 +315,7 @@ test("workspace navigation and IAM spacing fit across viewport widths", async (t
     const trigger = nav.getByRole("button", { name: "Workspace navigation" });
     if (width < 1024) {
       await trigger.waitFor();
-      assert.match(await trigger.innerText(), /Settings/);
+      assert.match(await trigger.innerText(), /Profile/);
       const bounds = await trigger.evaluate((el) => {
         const rect = el.getBoundingClientRect();
         const main = document.querySelector("main").getBoundingClientRect();
