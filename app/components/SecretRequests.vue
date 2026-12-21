@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { localTime } from "~/utils/time.mjs";
+import { age, localTime } from "~/utils/time.mjs";
 import type { ConsoleState } from "~~/shared/console";
 
 type Request = {
@@ -18,14 +18,22 @@ type Request = {
   proposed?: string;
   values?: { current: string; proposed: string };
   decidedBy?: string;
+  decided?: string;
   note?: string;
   appliedVersion?: number;
 };
 type Listing = {
   requests: Request[];
-  secrets: { id: string; tier: string; version: number }[];
+  secrets: { id: string; tier: string; version: number | null }[];
   targets: string[];
   approver: boolean;
+  // Live (signed Google session) listings carry the account's own rights.
+  live?: boolean;
+  enabled?: boolean;
+  me?: string;
+  requester?: boolean;
+  checkedAt?: string;
+  unreadable?: number;
 };
 
 const props = defineProps<{ state: ConsoleState }>();
@@ -34,6 +42,11 @@ const data = ref<Listing | null>(null);
 const error = ref("");
 const busy = ref(false);
 const can = (key: string) => props.state.permissions.includes(key);
+const live = computed(() => Boolean(data.value?.live));
+const canRequest = computed(() =>
+  live.value ? Boolean(data.value?.requester) : can("secrets.request"),
+);
+const me = computed(() => data.value?.me ?? props.state.actor);
 
 async function api<T>(path = "", body?: object): Promise<T> {
   const headers: Record<string, string> = {
@@ -64,11 +77,11 @@ async function load() {
 onMounted(load);
 
 const statusColor = (status: string) =>
-  status === "Pending"
+  status === "Pending" || status === "Applying"
     ? "warning"
     : status === "Approved"
       ? "success"
-      : status === "Denied"
+      : status === "Denied" || status === "Unknown"
         ? "error"
         : "neutral";
 const when = (iso: string) => localTime(iso);
@@ -100,10 +113,13 @@ const tiers = [
 ];
 const secretItems = computed(
   () =>
-    data.value?.secrets.map((item) => ({
-      label: item.id + " · " + item.tier + " · v" + item.version,
-      value: item.id,
-    })) ?? [],
+    data.value?.secrets
+      // Live updates cover config-tier keys; secret-tier keys change in Secret Manager.
+      .filter((item) => !live.value || (item.tier === "config" && item.version))
+      .map((item) => ({
+        label: item.id + " · " + item.tier + " · v" + (item.version ?? "?"),
+        value: item.id,
+      })) ?? [],
 );
 function compose() {
   Object.assign(draft, {
@@ -154,11 +170,18 @@ async function submit() {
 // Review
 const reviewing = ref<Request | null>(null);
 const note = ref("");
-const own = computed(() => reviewing.value?.requester === props.state.actor);
-function review(item: Request) {
+const own = computed(() => reviewing.value?.requester === me.value);
+async function review(item: Request) {
   reviewing.value = item;
   note.value = "";
   error.value = "";
+  // Live listings carry no values; approvers fetch them for one request at a time.
+  if (live.value)
+    try {
+      reviewing.value = await api<Request>("/" + item.id);
+    } catch (cause) {
+      error.value = (cause as Error).message;
+    }
 }
 async function decide(decision: "approve" | "deny") {
   if (!reviewing.value) return;
@@ -187,15 +210,47 @@ async function decide(decision: "approve" | "deny") {
         <p class="text-sm text-muted">
           Changes wait for approval. Approvers see config values; secret-tier
           values show only a fingerprint.
+          <template v-if="live">
+            Approval writes a new Secret Manager version; rolling it out to
+            services is a separate release.
+          </template>
+        </p>
+        <p v-if="data?.checkedAt" class="text-xs text-muted">
+          Versions as of {{ when(data.checkedAt) }} ({{ age(data.checkedAt) }})
         </p>
       </div>
-      <UButton
-        v-if="can('secrets.request') && data?.requests.length"
-        icon="i-heroicons-plus"
-        @click="compose"
-        >New request</UButton
-      >
+      <div class="flex gap-2">
+        <UButton
+          v-if="live && data?.enabled !== false"
+          variant="ghost"
+          color="neutral"
+          icon="i-heroicons-arrow-path"
+          aria-label="Refresh requests"
+          @click="load"
+        />
+        <UButton
+          v-if="canRequest && data?.requests.length"
+          icon="i-heroicons-plus"
+          @click="compose"
+          >New request</UButton
+        >
+      </div>
     </div>
+    <UAlert
+      v-if="data?.unreadable"
+      color="warning"
+      :title="
+        data.unreadable +
+        ' secret versions could not be read. Check the writer account IAM.'
+      "
+      class="mb-4"
+    />
+    <UAlert
+      v-if="data?.enabled === false"
+      color="neutral"
+      title="Change requests are not configured on this server."
+      class="mb-4"
+    />
     <UAlert
       v-if="error && !composing && !reviewing"
       color="error"
@@ -204,17 +259,17 @@ async function decide(decision: "approve" | "deny") {
     />
     <!-- With nothing to list, starting a request is the page's one job. -->
     <UEmpty
-      v-if="data && !data.requests.length"
+      v-if="data && data.enabled !== false && !data.requests.length"
       variant="naked"
       icon="i-heroicons-inbox"
       title="No requests yet"
       :description="
-        can('secrets.request')
+        canRequest
           ? 'Ask for a secret or config change. It applies once an approver signs off.'
           : undefined
       "
       :actions="
-        can('secrets.request')
+        canRequest
           ? [
               {
                 label: 'New request',
@@ -229,7 +284,7 @@ async function decide(decision: "approve" | "deny") {
       "
     />
     <UTable
-      v-else-if="data"
+      v-else-if="data && data.requests.length"
       :data="data.requests"
       :columns="columns"
       class="iris-table"
@@ -251,6 +306,10 @@ async function decide(decision: "approve" | "deny") {
         }}</UBadge>
         <p v-if="item.decidedBy" class="text-xs text-muted">
           by {{ item.decidedBy }}
+          <template v-if="item.decided"> · {{ when(item.decided) }}</template>
+        </p>
+        <p v-if="item.appliedVersion" class="text-xs text-muted">
+          Wrote v{{ item.appliedVersion }}
         </p>
       </template>
       <template #actions-cell="{ row: { original: item } }">
@@ -288,7 +347,12 @@ async function decide(decision: "approve" | "deny") {
       <template v-else>
         <UFormField
           label="New secret name"
-          description="Lowercase, starting with notarydash-prod-"
+          :description="
+            live
+              ? 'Lowercase, starting with notarydash-prod-' +
+                (draft.tier === 'config' ? 'cfg-' : 'sec-')
+              : 'Lowercase, starting with notarydash-prod-'
+          "
         >
           <UInput v-model="draft.name" class="w-full" />
         </UFormField>
@@ -304,7 +368,7 @@ async function decide(decision: "approve" | "deny") {
       </template>
       <UFormField
         label="New value"
-        description="Use synthetic values in the sandbox."
+        :description="live ? undefined : 'Use synthetic values in the sandbox.'"
       >
         <UTextarea v-model="draft.value" :rows="3" autoresize class="w-full" />
       </UFormField>
@@ -373,7 +437,12 @@ async function decide(decision: "approve" | "deny") {
           </UCard>
         </div>
         <p v-else class="text-sm">
-          Secret-tier value. Proposed fingerprint:
+          {{
+            reviewing.tier === "secret"
+              ? "Secret-tier value."
+              : "Values unavailable."
+          }}
+          Proposed fingerprint:
           <code>{{ reviewing.proposed }}</code>
         </p>
         <UAlert
