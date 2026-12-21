@@ -91,3 +91,83 @@
 - Outcome: the wide (lg+) sidebar collapses to a 68px icon rail via Nuxt UI's own `UDashboardSidebar collapsible` + `UDashboardSidebarCollapse` (header button, aria-label "Collapse/Expand sidebar", `aria-expanded`). Rail links get tooltips and an `aria-label` (Nuxt UI drops the visible label, which failed axe `link-name`). Group labels (Nuxt UI hides them itself) and the Google Cloud/Built footer are hidden when collapsed. State persists in localStorage key `dashboard-sidebar-workspace` (group `storage="local"`; width stays fixed at 215 via min=max). Mobile dropdown unchanged.
 - Changed: `app/pages/index.vue` (sidebar block), `tests/accessibility.test.js` (new rail test on port 4792: widths 215/68, panel only gains the freed width, tooltip, axe on the rail, reload keeps state both ways).
 - Verification: typecheck, build (ui check); accessibility + tunnel + feedback browser tests 12/12 under the shared lock. Full suite not run (coordinator).
+
+## 2026-12-21 — Settings layout, site-wide tints, Compute drawer, floating sandbox (iris:settings-layout)
+
+- Outcome:
+  - Settings page: `UPageCard` cards with icon titles, tight label/value column (`max-w-2xl`), horizontal `UFormField` rows that stack at `max-sm`, no divider; Notifications empty state is one line; Chat ID description became a `hint`.
+  - Site-wide automatic tint: `.tint` class in `app/theme.css` (nth-child cycle sky → primary → secondary, nested cards plain, section headings take the tint, `UEmpty` messages stay neutral), applied to every `UCard`/`UPageCard` via `app.config.ts`. `StackBoard` lanes reuse it.
+  - Monitoring: selected metric tile is `primary`/`subtle` (was `neutral solid`, black in light mode).
+  - Focus ring moved into `@layer base` so Nuxt's `outline-none` listbox/menu items are no longer clipped by rounded corners.
+  - Compute detail drawer (`CloudRunInventory.vue`): status line, reason as a warning callout inside the card, small grey labels with brighter values, monospace revision/image, secret badges with lock icon, Updated/Created in zoned local time.
+  - Profile reached from the name in the account menu and removed from the sidebar. Simulation mode has no account menu, so Profile stays in the sidebar there.
+  - Sandbox is a non-modal `UModal` floating window: drag by title bar and resize on wide screens (≥120px of the title bar stays on screen below the header), close with ✕/Escape/"Leave sandbox", full-screen under the header on phones. Role, environment and destination are remembered per identity and restored on reopen. A role the server refuses is forgotten.
+  - Alerts default to `subtle` (neutral alerts rendered inverted; this also fixes the white read-only notice on Access and about 20 other alerts). Effective access "Allowed" pills now match "Available". The hard-coded region line under page titles is gone; Google sessions still show session expiry.
+  - Requests empty state leads with "New request" as the primary action (header button hidden while empty). This part is already logged above.
+- Changed: `app/theme.css`, `app/app.config.ts`, `nuxt.config.ts` (icon allowlist), `app/pages/index.vue`, `app/composables/useWorkspaceNav.ts`, `app/components/{Operations,NotificationChannels,IamCheck,Monitoring,StackBoard,CloudRunInventory,SandboxWorkspace,Access,SecretRequests}.vue`. Tests updated: `login`, `tunnel`, `lab-browser`, `stack-drilldown`, `staged-deployment-browser` (scoped to `[role="dialog"]:not(.sandbox-window)` because the sandbox window now counts as a dialog and the page underneath can show the same sections).
+- Commits on `settings-layout`: `cb0d5b2`, `b4b38d8`, `792a72d`, `71743cd`, `f5db328`, `4ff9a56`, `e4a66b0`, `f4fe71b`, `50640e5`, `b451e05`, `1f2ffe0`, `a567c6f`, `302bdca`. All merged by the peer "Iris" session into `secret-requests` and `main`, which were pushed by that session. Nothing was pushed from this session.
+- Verification: `ui:check`, typecheck and build clean. Full suite 319/319 before the sprint merge. Sprint-merged `secret-requests` (`f817ed3`) reported 331/331 by the peer and was not re-run here. Browser checks in light and dark at 1440px and 375px: Settings, Overview, Compute, Jobs, Monitoring, Releases, Logs, Access, Requests, Audit, sandbox (drag, dropdown layering, Escape, reopen restoring Operator / Production), Compute drawer, account menu and Profile.
+- Not verified: the signed-out login card (now a sky-tinted card). The drawer, menu and Profile checks used a faked Google sign-in, not a real session. Nothing re-checked after fast-forwarding to `f817ed3`.
+- Follow-up: the active dropdown option highlight (`data-highlighted`) is faint. The Chat ID label wraps at about 1200px. The account-menu name row has no arrow or other hint that it is clickable. Agreed with the peer: commit only on `settings-layout`, run browser tests under `lockf -k /tmp/iris-browser-tests.lock`, and use preview ports 4890–4899 only.
+
+## 2026-12-21 — Iris sprint merge, live release, Jobs table, Redis snapshot cache
+
+- Outcome:
+  - Merged the five sprint slices (overview, jobs, requests, shell, sidebar) into `secret-requests` and `main`, released locally and pushed.
+  - Live Jobs now gated only by the `IRIS_JOB_GRANTS` allowlist (Policy Troubleshooter check removed; `securityReviewer` deliberately not granted).
+  - Remembered sessions kept when live jobs are on (`d492f28`).
+  - Requests: removed the two explanatory paragraphs (`2c97a91`, `4f8dc3e`).
+  - Jobs page:
+    - Shorter descriptions.
+    - The "Last execution: Unavailable" bug is fixed: Cloud Run returns the short execution name (`notarydash-migrate-j62p2`) and the server rejected it (`c768ad3`).
+    - A 20px job name wrapped and was reverted (`b600ca4`).
+    - Three cards replaced by one table: icon, name and purpose, status icon with execution link and zoned time, age, region, Execute (`92bec42`).
+  - Page container widened 1350px → 1690px (`df4fe86`).
+  - Collapsible sidebar (`e14f4df`).
+  - Redis snapshot cache (`64302ee`):
+    - Private socket-only Redis, 32MB cap, launchd job on this Mac and ozzy.
+    - `server/cache.js` speaks the protocol directly over `IRIS_REDIS_SOCKET`.
+    - `?cached=1` on `/api/live-jobs`, `/api/builds`, `/api/cloud-run`.
+    - Cached copy served only after the normal auth checks, keyed per account, 7-day TTL.
+    - Overview, Builds and Jobs show the stored snapshot with "Refreshing…", then fade in changes.
+  - GCP IAM for Jobs:
+    - Added job and execution read permissions to the `irisInventoryReader` custom role.
+    - Granted `roles/run.invoker` on `notarydash-migrate`, `notarydash-artisan-up` and `notarydash-artisan-down` to `iris-job-runner`.
+    - Verified.
+  - `iris-secret-writer` service account exists, with IAM-condition-scoped access to `cfg-*` and `-sec-*` secrets.
+  - Live settings in `~/.config/iris-console/sprint.env` (mode 600), loaded by the release script alongside `iris.env`.
+  - New tool `~/bin/redact`: masks secrets from stdin or the clipboard, keeping the last 3 characters. Self-test 20/20.
+  - Queue tasks for shell, overview, jobs, requests and sidebar approved and marked done. The CLI is at `~/.claude/plugins/marketplaces/notarydash-plugins/notarydash/bundled/iris-queue/scripts/work_queue.py`.
+- Dotenv split (branch `cl/dotenv-split-4f8fda` in `notarydash-docker-cr`, 3 commits, not pushed, nothing applied):
+  - Reworked onto `origin/main`.
+  - The 59 config keys become `APP_SECRETS` entries and reuse the `secretVersionWriter` role.
+  - Both VMs (nd-app queue sync, nd-dev64 `nd_scheduler`) fetch the per-key secrets.
+  - `GEMINI_API_KEY` is already its own secret, so the locked dotenv keeps 40 keys.
+  - The live read-only plan covers dotenv v37 and 7 consumers; rollback target is v37.
+  - `SMS_DEV` stays in the dotenv.
+- Root cause (merge mishap): my first `PROGRESS.md` conflict resolution used BSD `sed -i ''` on a GNU `sed`, so conflict markers were committed. Fixed by amending the unpushed merge. The cache `snapshot-browser` failure was a stale `.output` build from before the merge, not a code fault.
+- Verification:
+  - Full suite 331/331 after the sprint merge, 332/332 after the sidebar, 339/339 after the cache (rebuilt).
+  - Typecheck, build and `ui:check` pass.
+  - Not verified: no real job execution; the new Jobs table, "Last execution" and the cache fade-in were not seen in a signed-in browser; the dotenv-split branch was not run live.
+- Follow-up:
+  - The dotenv split needs Rob's go. Order: build and deploy the queue-health fix (`5740d44`), `create`, `CFG_LIVE=1` and `CFG_WRITER`, re-run `00-foundation.sh`, sync the VMs, then `consumers`, then `reduce`.
+  - Until the split runs, no `cfg-*` secrets exist, so live Requests can only add secrets.
+  - Iris on ozzy is still on the old build.
+  - No real Execute has run yet. Whether to run an `artisan-down` then `artisan-up` pair is undecided.
+
+## 2026-12-21 — Redis snapshot cache for Jobs, Builds, Cloud Run (iris:cache)
+
+- Outcome: Overview, Builds and Jobs show the last stored live read at once (checked time, age, "Refreshing…"), then live data replaces it and only new or changed rows/cards fade in.
+  - Server: `server/cache.js` speaks the Redis protocol directly over `IRIS_REDIS_SOCKET` (no `redis` package; one short connection per command, 250 ms limit). Unset, missing or hung socket skips the cache and logs once. Entries are stored per endpoint and per account (hashed email), 7-day TTL.
+  - `?cached=1` on `/api/live-jobs`, `/api/builds`, `/api/cloud-run` returns the stored copy (204 if none) only after that endpoint's own auth and permission gates, before any GCP call. Other query strings and POST are still refused.
+  - Builds: recent-sign-in and trigger permissions are recomputed per request, not read from the snapshot; "Stale" badge is held back until live data arrives.
+  - Jobs: per-job run rights come from the last live load. Execute stays disabled and no status polling starts until live data arrives.
+  - Client: `.iris-fresh` marks changed or new rows only (reuses the `iris-view` animation, off under reduced motion).
+- Changed: `server/cache.js` (new), `server/build-api.js`, `server/jobs-live.js`, `server/run-inventory.js`, `server/runtime/api.js`, `app/composables/useSnapshot.ts` (new), `app/components/{LiveJobs,BuildPipeline,CloudRunInventory}.vue`, `app/theme.css` (4 lines), `tests/cache.test.js`, `tests/snapshot-browser.test.js`, `tests/login.test.js`.
+  - Commits: `7c067c4` (server), `be17799` (client), `64302ee` (merge of `secret-requests` at `e14f4df`, no conflicts).
+  - `login.test.js`: an existing browser test's `**/api/cloud-run` mock didn't match `?cached=1`, so the request hit the fixture server (403). It now answers 204; `?cached=1` cases added to the server access test.
+- Root cause (coordinator's `snapshot-browser` failure at line 127, "api" never showing Ready): the main checkout's `.output` was built at 09:39, before the cache merge, so it has neither `cached=1` nor `iris-fresh`. Inferred from timestamps and a grep of `.output/public/_nuxt`. The main checkout was back at `e14f4df`, so it could not be run there.
+- Verification: typecheck and build (includes `ui:check`) clean on the merged tree. Unit tests 22/22 (cache, build-api, run-inventory, jobs-live), including a throwaway `redis-server` for store/read/expiry. Browser tests under the lock 13/13 (snapshot-browser, build-browser, login, tunnel); `snapshot-browser` also passes with Brave via `CHROMIUM`. A mutation that marked every row fresh made `snapshot-browser` fail.
+- Not verified: a real signed-in session against live Redis and GCP; the stale-`.output` fix in the main checkout (needs fast-forward to `64302ee`, `pnpm build`, then `lockf -k /tmp/iris-browser-tests.lock node --test tests/snapshot-browser.test.js`); `tests/runtime.test.js` was run once outside the lock (passed).
+- Follow-up: coordinator to rebuild `.output` in the main checkout after merging.
