@@ -387,7 +387,6 @@ watch(
     v-else-if="page === 'settings'"
     variant="subtle"
     :as="{ title: 'h2' }"
-    class="tint tint-sky"
   >
     <template #title
       ><UIcon name="i-heroicons-cloud" class="size-4" />Project settings</template

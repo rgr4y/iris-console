@@ -13,3 +13,10 @@
 - Changed: `app/theme.css`, `nuxt.config.ts` (allowlisted `adjustments-horizontal`, `shield-check`, `key` — the icon client bundle has `scan: false`), the four Settings components.
 - Verification: ui check, typecheck, 18/18 settings browser tests; viewed light and dark at 1440px.
 - Follow-up: `StackBoard.vue` still holds its own copy of the sky value; could switch to `.tint-sky`.
+
+## 2026-12-21 — Automatic section tints site-wide
+
+- Outcome: every `UCard`/`UPageCard` gets a `tint` root class from `app.config.ts`. `app/theme.css` gives it the Overview lane wash; sibling sections cycle sky → violet → fuchsia via `:nth-child(3n+k of .tint)` (StackBoard lane order); nested cards render plain (white / `--ui-bg-muted`) and inherit the parent accent; `h2`/card titles take the accent. StackBoard lanes now use the shared class instead of their own copy. Explicit `tint-sky`/`tint-secondary` classes removed.
+- Verification: ui check, typecheck, full `node --test` suite 316/317 — the one failure was the fixture server exiting during startup on :4797 under parallel load; `tests/accessibility.test.js` re-run alone passes 5/5. Viewed Overview, Compute, Jobs, Monitoring, Releases, Logs, Access, Requests, Audit, Settings, sandbox and a slideover in light; Overview and Access in dark.
+- Not checked: the signed-out login card (also a `UCard`, so it is tinted sky).
+- Note: the browser pane kept serving a stale JS chunk after rebuild on the same port; a new port fixed it.

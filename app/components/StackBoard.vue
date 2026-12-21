@@ -362,7 +362,7 @@ function fields(slot: StackSlot) {
             }"
           />
         </svg>
-        <section v-for="lane in lanes" :key="lane.name" class="lane">
+        <section v-for="lane in lanes" :key="lane.name" class="lane tint">
           <h3
             class="flex justify-between items-center text-sm font-medium mb-3 px-1"
           >
@@ -521,20 +521,12 @@ function fields(slot: StackSlot) {
   isolation: isolate;
 }
 .lane {
-  --lane-accent: var(--ui-primary);
-  background: color-mix(in srgb, var(--lane-accent) 7%, var(--ui-bg));
   border-radius: 12px;
   padding: 14px;
 }
-.lane:nth-of-type(1) {
-  --lane-accent: light-dark(#0369a1, #38bdf8);
-}
-.lane:nth-of-type(3) {
-  --lane-accent: var(--ui-secondary);
-}
 .lane h3,
 .node-heading > :first-child {
-  color: var(--lane-accent);
+  color: var(--tint);
 }
 .links {
   position: absolute;

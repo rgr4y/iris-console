@@ -44,7 +44,7 @@ async function run() {
 }
 </script>
 <template>
-  <UPageCard variant="subtle" class="mt-4 tint tint-sky">
+  <UPageCard variant="subtle" class="mt-4">
     <div class="flex flex-col gap-3">
       <div class="flex flex-wrap items-center gap-2">
         <h2 class="font-semibold"><UIcon name="i-heroicons-shield-check" class="size-4" />IAM permission check</h2>

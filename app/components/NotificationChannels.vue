@@ -93,7 +93,7 @@ const ready = (type: Channel["type"]) => settings.value?.available[type];
     variant="subtle"
     description="Where Iris sends approval requests. Delivery failures never block a request."
     :as="{ title: 'h2' }"
-    class="mt-4 tint tint-secondary"
+    class="mt-4"
   >
     <template #title>
       <UIcon name="i-heroicons-bell" class="size-4" />Notifications

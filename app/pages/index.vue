@@ -585,7 +585,7 @@ watch(page, () => {
               variant="subtle"
               description="Applies to this browser only."
               :as="{ title: 'h2' }"
-              class="mt-4 tint"
+              class="mt-4"
             >
               <template #title
                 ><UIcon name="i-heroicons-adjustments-horizontal" class="size-4" />Interface
@@ -635,7 +635,7 @@ watch(page, () => {
               variant="subtle"
               description="Actions this session can take."
               :as="{ title: 'h2' }"
-              class="mt-4 tint tint-sky"
+              class="mt-4"
             >
               <template #title
                 ><UIcon name="i-heroicons-key" class="size-4" />Effective
