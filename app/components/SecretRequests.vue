@@ -190,7 +190,7 @@ async function decide(decision: "approve" | "deny") {
         </p>
       </div>
       <UButton
-        v-if="can('secrets.request')"
+        v-if="can('secrets.request') && data?.requests.length"
         icon="i-heroicons-plus"
         @click="compose"
         >New request</UButton
@@ -202,11 +202,31 @@ async function decide(decision: "approve" | "deny") {
       :title="error"
       class="mb-4"
     />
+    <!-- With nothing to list, starting a request is the page's one job. -->
     <UEmpty
       v-if="data && !data.requests.length"
       variant="naked"
       icon="i-heroicons-inbox"
-      description="No requests yet."
+      title="No requests yet"
+      :description="
+        can('secrets.request')
+          ? 'Ask for a secret or config change. It applies once an approver signs off.'
+          : undefined
+      "
+      :actions="
+        can('secrets.request')
+          ? [
+              {
+                label: 'New request',
+                icon: 'i-heroicons-plus',
+                color: 'primary',
+                variant: 'solid',
+                size: 'lg',
+                onClick: compose,
+              },
+            ]
+          : undefined
+      "
     />
     <UTable
       v-else-if="data"

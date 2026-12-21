@@ -55,3 +55,8 @@
   - Page subtitle no longer repeats the region in simulation; it shows only for Google sessions (session expiry).
 - Tests: sandbox tests scoped to the sandbox window (it is itself a dialog, and the page underneath can show the same regions).
 - Verification: ui check, typecheck, build; full suite 319/319. Desktop drag, dropdowns above the window, Escape close, reopen restoring Operator / Production checked in the browser pane; mobile at 375px; Access pills and subtitle viewed.
+
+## 2026-12-21 — Requests empty state leads with New request
+
+- Outcome: with no requests, `SecretRequests.vue` hides the header "New request" button and puts it in the `UEmpty` as a solid primary action, with a title and one line on what a request does. Without `secrets.request` the empty state shows only "No requests yet".
+- Verification: ui check, typecheck, build; full suite 319/319; empty state and the form it opens viewed in the browser pane.
