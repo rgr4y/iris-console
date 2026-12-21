@@ -391,25 +391,26 @@ watch(
     <template #title
       ><UIcon name="i-heroicons-cloud" class="size-4" />Project settings</template
     >
-    <dl class="grid grid-cols-[7rem_1fr] gap-y-2 text-sm">
-      <dt class="text-muted">Project</dt>
-      <dd><code>notarydash</code></dd>
-      <dt class="text-muted">Region</dt>
-      <dd><code>us-west1</code></dd>
-      <dt class="text-muted">Access</dt>
-      <dd>Local simulation</dd>
-    </dl>
-    <USeparator />
-    <UFormField
-      label="Environment workload groups"
-      description="Edit per-environment compute groups in the sandbox."
-      orientation="horizontal"
-      class="max-sm:flex-col sm:items-center"
-    >
-      <UButton to="#sandbox/compute-settings" external variant="outline"
-        >Open in sandbox</UButton
+    <div class="max-w-2xl space-y-6">
+      <dl class="grid grid-cols-[7rem_1fr] gap-y-2 text-sm">
+        <dt class="text-muted">Project</dt>
+        <dd><code>notarydash</code></dd>
+        <dt class="text-muted">Region</dt>
+        <dd><code>us-west1</code></dd>
+        <dt class="text-muted">Access</dt>
+        <dd>Local simulation</dd>
+      </dl>
+      <UFormField
+        label="Environment workload groups"
+        description="Edit per-environment compute groups in the sandbox."
+        orientation="horizontal"
+        class="max-sm:flex-col sm:items-center"
       >
-    </UFormField>
+        <UButton to="#sandbox/compute-settings" external variant="outline"
+          >Open in sandbox</UButton
+        >
+      </UFormField>
+    </div>
   </UPageCard>
 </template>
 

@@ -26,3 +26,8 @@
 - Root cause: the selected tile used `UButton color="neutral" variant="solid"`, which Nuxt UI renders as `bg-inverted` — black in light mode, white in dark. Pre-existing since the Nuxt migration.
 - Outcome: tiles stay `variant="subtle"`; the selected one switches to `color="primary"` (violet wash, primary text) in both modes. `aria-pressed` unchanged.
 - Verification: viewed light and dark; `tests/{accessibility,integration,run-inventory,tunnel}.test.js` 13/13.
+
+## 2026-12-21 — Settings rows in a half-width column
+
+- Outcome: label/control rows in Project settings and Interface feedback sit in a `max-w-2xl` column, so controls stay next to their labels on wide screens. The `USeparator`s between rows blended into the tint and are replaced with `space-y-6`. The Notifications add-channel form stays full width (four dense inputs).
+- Verification: viewed light and dark at 1440px and at 375px; ui check, typecheck, settings browser tests 18/18.
