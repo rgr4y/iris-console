@@ -11,30 +11,21 @@ const env = {
   IRIS_JOB_PROJECT_NUMBER: "123",
   IRIS_JOB_GRANTS: JSON.stringify({ [email]: [job] }),
 };
-test("requires a specific local grant and positive IAM result", async () => {
-  let count = 0;
-  const api = createJobProvider(async (url, method, body) => {
-    count++;
-    assert.equal(
-      url,
-      "https://policytroubleshooter.googleapis.com/v3/iam:troubleshoot",
-    );
-    assert.equal(method, "POST");
-    assert.equal(body.accessTuple.principal, email);
-    assert.equal(body.accessTuple.permission, "run.jobs.run");
-    assert.equal(
-      body.accessTuple.fullResourceName,
-      "//run.googleapis.com/projects/notarydash/locations/us-west1/jobs/" + job,
-    );
-    return { overallAccessState: count === 1 ? "CAN_ACCESS" : "UNKNOWN_INFO" };
+test("requires a specific local grant and makes no provider call to authorize", async () => {
+  const api = createJobProvider(async () => {
+    throw Error("authorize must not call Google");
   }, env);
   await assert.rejects(api.authorize(email, "notarydash-artisan-down"), {
     code: 403,
   });
   await assert.rejects(api.authorize("other", job), { code: 403 });
-  assert.equal(count, 0);
+  await assert.rejects(api.authorize(email, "unknown"), { code: 404 });
   assert.equal(await api.authorize(email, job), true);
-  await assert.rejects(api.authorize(email, job), { code: 403 });
+  await assert.rejects(
+    createJobProvider(async () => ({}), { ...env, IRIS_JOB_GRANTS: "{" })
+      .authorize(email, job),
+    { code: 503 },
+  );
 });
 test("submits each allowlisted job with empty body, reads only bound execution", async () => {
   const api = createJobProvider(async (url, method, body) => {
@@ -81,4 +72,33 @@ test("retains uncertain and failed outcomes", async () => {
     );
     assert.deepEqual(await api.status(job, operation), { state });
   }
+});
+test("reads the last execution of an allowlisted job only", async () => {
+  const api = createJobProvider(async (url, method) => {
+    assert.equal(method, "GET");
+    assert.ok(url.endsWith("/jobs/" + job));
+    return {
+      name: base + "/jobs/" + job,
+      latestCreatedExecution: {
+        name: execution,
+        createTime: "2026-12-21T10:00:00Z",
+        completionTime: "2026-12-21T10:01:00Z",
+        completionStatus: "EXECUTION_FAILED",
+      },
+    };
+  }, env);
+  assert.deepEqual(await api.latest(job), {
+    execution,
+    createdAt: "2026-12-21T10:00:00Z",
+    completedAt: "2026-12-21T10:01:00Z",
+    state: "failed",
+  });
+  await assert.rejects(api.latest("other"), { code: 404 });
+  const never = createJobProvider(async () => ({ name: base + "/jobs/" + job }), env);
+  assert.equal(await never.latest(job), null);
+  const wrong = createJobProvider(
+    async () => ({ name: base + "/jobs/notarydash-artisan-up" }),
+    env,
+  );
+  await assert.rejects(wrong.latest(job), { code: 502 });
 });
