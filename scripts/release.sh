@@ -31,7 +31,7 @@ done
 
 commit=$(git rev-parse --short HEAD)
 branch=$(git rev-parse --abbrev-ref HEAD)
-dirty=$(git status --porcelain | grep -v '^??' | wc -l | tr -d ' ')
+dirty=$(git status --porcelain | { grep -v '^??' || true; } | wc -l | tr -d ' ')
 say "checkout: $branch @ $commit$([ "$dirty" = 0 ] || echo " (+$dirty uncommitted changes)")"
 
 say "installing dependencies"
@@ -52,7 +52,9 @@ fi
 previous=$(cat "$STATE/current-release" 2>/dev/null || true)
 if [ -z "$previous" ]; then
   running=$(lsof -tiTCP:"$PORT" -sTCP:LISTEN 2>/dev/null | head -1 || true)
-  [ -n "$running" ] && previous=$(ps -o command= -p "$running" | sed -n 's#.* \(/[^ ]*\)/server/index.js.*#\1#p')
+  if [ -n "$running" ]; then
+    previous=$(ps -o command= -p "$running" | sed -n 's#.* \(/[^ ]*\)/server/index.js.*#\1#p')
+  fi
 fi
 
 stop() {
