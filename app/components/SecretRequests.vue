@@ -153,6 +153,16 @@ async function submit() {
 
 // Review
 const reviewing = ref<Request | null>(null);
+// The request under review is part of the URL: #requests/<id>.
+const routeItem = useRouteItem();
+watch(reviewing, (item) => (routeItem.value = item?.id ?? ""));
+watch(
+  [routeItem, data],
+  () =>
+    (reviewing.value =
+      data.value?.requests.find((item) => item.id === routeItem.value) ?? null),
+  { immediate: true },
+);
 const note = ref("");
 const own = computed(() => reviewing.value?.requester === props.state.actor);
 function review(item: Request) {

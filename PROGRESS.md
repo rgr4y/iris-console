@@ -60,3 +60,15 @@
 
 - Outcome: with no requests, `SecretRequests.vue` hides the header "New request" button and puts it in the `UEmpty` as a solid primary action, with a title and one line on what a request does. Without `secrets.request` the empty state shows only "No requests yet".
 - Verification: ui check, typecheck, build; full suite 319/319; empty state and the form it opens viewed in the browser pane.
+
+## 2026-12-21 — iris:shell: refresh-safe routes, breadcrumbs, Dev menu, live nav
+
+- Root cause (refresh bounced to Overview): the Google actor has no fixture permissions, so `#requests`/`#jobs` never entered the nav allowlist, and `#access`/QA pages depended on in-memory `dev`/`qa` flags; the watch in `useWorkspaceNav` then rewrote the hash to `#overview`.
+- Outcome:
+  - Hash routes `#page/item…` (no server fallback needed; survives refresh, back/forward). Live Google sessions use an explicit list: Overview, Requests, Jobs, Builds, Admin › Settings (Audit hidden: fixture records only). QA/fixture keep permission-based nav. Unpermitted routes redirect to Overview with `location.replace`.
+  - QA survives reload (`sessionStorage.qa`, cleared on exit/expiry/sign-out).
+  - `UBreadcrumb` Workspace › Page › Item under the header.
+  - Header mode badge removed. Google sessions get a Dev popover (sandbox, QA enter/exit, simulation role); fixture mode keeps its header controls.
+  - Jobs route renders `LiveJobs` in live sessions; Overview drops LiveJobs and the Dev card.
+  - `useRouteItem()` binds drill-ins to the URL: builds (`#builds/<region>/<id>`), Cloud Run drawer (`#overview/<region>/<kind>/<name>`), request review (`#requests/<id>`).
+- Verification: typecheck, build (ui check); `tunnel.test.js` extended (live nav, refresh on every live route + drilled items, back/forward, QA refresh, Dev menu at 1400/390/320) passes; accessibility, build-browser, feedback, login, permission-help, secret-requests, stack-drilldown, integration, secret-versions, time, ui: 53/53. Full suite not run (coordinator).

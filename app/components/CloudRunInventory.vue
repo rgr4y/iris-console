@@ -83,6 +83,28 @@ function count(item: Item) {
     : item.instances + " instance" + (item.instances === 1 ? "" : "s");
 }
 const data = shallowRef<Inventory>();
+// The open drawer is part of the URL: #overview/<region>/<kind>/<name>.
+const routeItem = useRouteItem();
+watch([open, selected], () => {
+  const current = selected.value;
+  routeItem.value =
+    open.value && current
+      ? [current.region, current.group.kind, current.item.name].join("/")
+      : "";
+});
+watch(
+  [routeItem, () => data.value],
+  () => {
+    const [region, kind, ...name] = routeItem.value.split("/");
+    const group = groups.find((entry) => entry.kind === kind);
+    const item = data.value?.regions
+      ?.find((entry) => entry.region === region)
+      ?.[group?.kind ?? "services"]?.find((entry) => entry.name === name.join("/"));
+    if (group && item && region) selected.value = { item, group, region };
+    open.value = Boolean(group && item);
+  },
+  { immediate: true },
+);
 const busy = ref(false);
 const error = ref("");
 const clock = (timestamp: string) => localTime(timestamp);

@@ -53,7 +53,8 @@ const polling = ref(false),
   loading = ref(false),
   problem = ref(""),
   message = ref("");
-const selected = ref(""),
+// The selected build is part of the URL: #builds/<region>/<id>.
+const selected = useRouteItem(),
   choice = ref(""),
   modal = ref(false),
   review = ref<Review>(),

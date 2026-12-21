@@ -350,12 +350,147 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
             : { jobs: [{ id: "notarydash-migrate", allowed: true }], history },
     });
   });
-  await page.goto(base);
-  assert.equal(
-    await page.getByRole("button", { name: "Open QA as Admin" }).count(),
-    0,
+  const checkedAt = new Date().toISOString();
+  await page.route("**/api/cloud-run**", (route) =>
+    route.fulfill({
+      json: {
+        configured: true,
+        project: "notarydash",
+        checkedAt,
+        regions: [
+          {
+            region: "us-west1",
+            services: [{ name: "notarydash-api", status: "Ready" }],
+            workers: [],
+            builds: [],
+          },
+        ],
+      },
+    }),
   );
-  await page.getByRole("button", { name: "Dev", exact: true }).click();
+  await page.route("**/api/builds**", (route) =>
+    route.fulfill({
+      json: {
+        checkedAt,
+        fresh: true,
+        groups: [
+          {
+            region: "us-west1",
+            triggers: [],
+            builds: [
+              { id: "b-111111111", status: "SUCCESS", created: checkedAt, repo: "first", steps: [], images: [], targets: [] },
+              { id: "b-222222222", status: "SUCCESS", created: "2026-01-01T00:00:00Z", repo: "second", steps: [], images: [], targets: [] },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/secret-requests", (route) =>
+    route.fulfill({
+      json: {
+        requests: [
+          {
+            id: "req-1",
+            kind: "update",
+            secret: "APP_FLAG",
+            tier: "config",
+            baseVersion: 3,
+            services: [],
+            reason: "Route test",
+            requester: "someone",
+            status: "pending",
+            created: checkedAt,
+            expires: checkedAt,
+            notified: "nobody",
+          },
+        ],
+        secrets: [],
+        targets: [],
+        approver: false,
+      },
+    }),
+  );
+  await page.goto(base);
+  const banner = page.getByRole("banner");
+  const nav = page.getByRole("navigation", { name: "Workspace" });
+  const devButton = banner.getByRole("button", { name: "Dev", exact: true });
+  const devMenu = page
+    .getByRole("dialog")
+    .filter({ hasText: "Nothing here touches Google Cloud" });
+  async function openDev() {
+    if (!(await devMenu.isVisible())) await devButton.click();
+    await devMenu.waitFor();
+  }
+  async function closeDev() {
+    if (!(await devMenu.isVisible())) return;
+    await devButton.click();
+    await devMenu.waitFor({ state: "hidden" });
+  }
+  // A CSS query, so an open drawer (which hides the page from roles) can still be checked.
+  const crumbs = async () =>
+    (await page.locator('nav[aria-label="breadcrumb" i] [data-slot="link"]').allInnerTexts()).map(
+      (text) => text.trim(),
+    );
+  const heading = page.locator("main h1");
+  // Live Google session: only real resources in the sidebar, nothing simulated outside Dev.
+  await nav.locator('a[href="#overview"]').first().waitFor();
+  assert.deepEqual(
+    await nav.locator("a[href^='#']").evaluateAll((links) =>
+      links.map((link) => link.getAttribute("href")),
+    ),
+    ["#overview", "#requests", "#jobs", "#builds", "#admin"],
+  );
+  for (const name of ["Open sandbox", "Open QA as Admin", "Exit QA"])
+    assert.equal(await page.getByText(name, { exact: true }).count(), 0, name);
+  for (const label of ["Simulation role", "Demo identity"])
+    assert.equal(await page.getByLabel(label).count(), 0, label);
+  for (const text of ["Google sign-in", "Simulation"])
+    assert.equal(await banner.getByText(text, { exact: true }).count(), 0, text);
+  assert.deepEqual(await crumbs(), ["Workspace", "Overview"]);
+  // Every live route and drilled-in item survives a hard refresh.
+  const drawer = page.getByRole("dialog", { name: "notarydash-api" });
+  await page.getByRole("button", { name: /notarydash-api/ }).click();
+  await drawer.waitFor();
+  assert.equal(new URL(page.url()).hash, "#overview/us-west1/services/notarydash-api");
+  await page.reload();
+  await drawer.waitFor();
+  assert.deepEqual(await crumbs(), [
+    "Workspace",
+    "Overview",
+    "us-west1/services/notarydash-api",
+  ]);
+  await page.goBack();
+  await drawer.waitFor({ state: "hidden" });
+  assert.equal(new URL(page.url()).hash, "");
+  for (const [hash, title, ready] of [
+    ["requests", "Requests", page.getByText("APP_FLAG").first()],
+    ["requests/req-1", "Requests", page.getByRole("dialog", { name: "Review change request" })],
+    ["jobs", "Jobs", page.getByRole("button", { name: "Run migration", exact: true })],
+    ["builds", "Builds", page.getByRole("button", { name: /b-111111/, pressed: true })],
+    ["builds/us-west1/b-222222222", "Builds", page.getByRole("button", { name: /b-222222/, pressed: true })],
+    ["admin", "Settings", heading.getByText("Settings")],
+  ]) {
+    await page.goto(base + "/#" + hash);
+    await ready.waitFor();
+    await page.reload();
+    await ready.waitFor();
+    assert.equal(new URL(page.url()).hash, "#" + hash, hash);
+    assert.equal((await heading.innerText()).trim(), title, hash);
+    const trail = await crumbs();
+    assert.deepEqual(trail.slice(0, 2), ["Workspace", title], hash);
+    assert.equal(trail.length, hash.includes("/") ? 3 : 2, hash);
+  }
+  // Back/forward walk between drilled-in builds.
+  await page.goto(base + "/#builds/us-west1/b-222222222");
+  await page.getByRole("button", { name: /b-111111/ }).click();
+  assert.equal(new URL(page.url()).hash, "#builds/us-west1/b-111111111");
+  await page.goBack();
+  await page.getByRole("button", { name: /b-222222/, pressed: true }).waitFor();
+  // Sandbox-only routes are not reachable from a live session.
+  await page.goto(base + "/#monitoring");
+  await page.waitForURL(base + "/#overview");
+  await nav.locator('a[href="#jobs"]').first().click();
   const migrate = page.getByRole("button", {
     name: "Run migration",
     exact: true,
@@ -378,23 +513,22 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
   await page.getByRole("cell", { name: "succeeded", exact: true }).waitFor();
   assert.equal(submissions, 1);
 
-  const banner = page.getByRole("banner");
+  await nav.locator('a[href="#overview"]').first().click();
   const account = banner.getByRole("button", { name: "Account", exact: true });
-  const qaRole = banner.getByRole("combobox", {
+  const qaRole = devMenu.getByRole("combobox", {
     name: "Simulation role",
     exact: true,
   });
   const menu = page.getByRole("menu");
-  const main = page.getByRole("main");
-  const overviewSandbox = main.getByRole("link", {
+  const overviewSandbox = devMenu.getByRole("link", {
     name: "Open sandbox",
     exact: true,
   });
-  const enterQa = main.getByRole("button", {
+  const enterQa = devMenu.getByRole("button", {
     name: "Open QA as Admin",
     exact: true,
   });
-  const exitQa = banner.getByRole("button", { name: "Exit QA", exact: true });
+  const exitQa = devMenu.getByRole("button", { name: "Exit QA", exact: true });
   const screenshotDir = process.env.IRIS_TEST_HEADER_SCREENSHOTS;
   const capture = async (name) => {
     if (screenshotDir) {
@@ -405,6 +539,7 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
     }
   };
   async function verifyOverviewEntry() {
+    await openDev();
     await enterQa.waitFor();
     await overviewSandbox.waitFor();
     assert.equal(
@@ -437,12 +572,23 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
   });
   await signedSandboxRole.getByText("Choose a role", { exact: true }).waitFor();
   assert.equal(await exitQa.count(), 0);
-  await banner
+  await openDev();
+  await devMenu
     .getByRole("link", { name: "Leave sandbox", exact: true })
     .click();
   await verifyOverviewEntry();
   await enterQa.click();
   await verifyHeadingFocus();
+  // QA survives a hard refresh on its own route.
+  await nav.locator('a[href="#access"]').first().click();
+  await page.reload();
+  await heading.getByText("Access").waitFor();
+  assert.equal(new URL(page.url()).hash, "#access");
+  assert.deepEqual(await crumbs(), ["Workspace", "Access"]);
+  await openDev();
+  await exitQa.waitFor();
+  await closeDev();
+  await nav.locator('a[href="#overview"]').first().click();
   for (const [hash, name] of Object.entries({
     overview: "Overview",
     services: "Services",
@@ -476,11 +622,8 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
     .getByText("Granted", { exact: true })
     .first()
     .waitFor();
-  const openSandbox = banner.getByRole("link", {
-    name: "Open sandbox",
-    exact: true,
-  });
-  const leaveSandbox = banner.getByRole("link", {
+  const openSandbox = overviewSandbox;
+  const leaveSandbox = devMenu.getByRole("link", {
     name: "Leave sandbox",
     exact: true,
   });
@@ -535,7 +678,7 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
         .find((value) => value.startsWith("__Host-iris4786="))
         .split(";")[0];
       await page.goto(base);
-      await page.getByRole("button", { name: "Dev", exact: true }).click();
+      await openDev();
       await enterQa.click();
     }
     const originalSession = await call("/api/session", browserCookie);
@@ -547,8 +690,10 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
       adminHeaders,
     );
     assert.equal(qaAdmin.status, 200);
+    await openDev();
     await qaRole.click();
     await page.getByRole("option", { name: /Alex/ }).click();
+    await openDev();
     await qaRole.filter({ hasText: /Alex/ }).waitFor();
 
     for (const direct of [false, true]) {
@@ -557,6 +702,7 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
           location.hash = "sandbox";
         });
       } else {
+        await openDev();
         await openSandbox.click();
       }
       await sandboxRole.waitFor();
@@ -570,13 +716,14 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
       await sandboxRole.click();
       await page.getByRole("option", { name: "Operator", exact: true }).click();
       await sandboxRole.filter({ hasText: "Operator" }).waitFor();
+      await openDev();
       await verifyLabels(width, [
         leaveSandbox,
         banner.getByText("Iris", { exact: true }),
-        banner.getByText("Simulation", { exact: true }),
         exitQa,
       ]);
       await leaveSandbox.click();
+      await openDev();
       await qaRole.filter({ hasText: /Alex/ }).waitFor();
     }
 
@@ -600,17 +747,15 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
         .count(),
       1,
     );
-    assert.equal(await banner.getByText(/Alex/).count(), 1);
-    const qaRoleLabel = banner.getByText("Alex · Developer", { exact: true });
-    const simulationBadge = banner.getByText("Simulation", { exact: true });
+    assert.equal(await devMenu.getByText(/Alex/).count(), 1);
+    const qaRoleLabel = devMenu.getByText("Alex · Developer", { exact: true });
     await verifyLabels(width, [
       banner.getByText("Iris", { exact: true }),
       qaRoleLabel,
-      simulationBadge,
       openSandbox,
       exitQa,
     ]);
-    assert.equal(await simulationBadge.count(), 1);
+    await closeDev();
     assert.equal(
       await page
         .getByRole("menuitem", { name: "Sign out", exact: true })
@@ -619,10 +764,7 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
     );
     const controls = [
       banner.getByRole("link", { name: "Iris overview" }),
-      qaRole,
-      simulationBadge,
-      openSandbox,
-      exitQa,
+      devButton,
       account,
       banner.getByRole("button", { name: "Refresh", exact: true }),
     ];
@@ -674,14 +816,17 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
     await menu.waitFor({ state: "hidden" });
     assert.ok(await account.evaluate((el) => el === document.activeElement));
 
+    await openDev();
     await exitQa.click();
-    await verifyOverviewEntry();
     await verifyHeadingFocus();
+    await verifyOverviewEntry();
     assert.equal(await qaRole.count(), 0);
-    assert.equal(await banner.getByText(/Alex/).count(), 0);
-    const signedBadge = banner.getByText("Google sign-in", { exact: true });
-    await signedBadge.waitFor();
-    await verifyLabels(width, [signedBadge, enterQa, overviewSandbox]);
+    assert.equal(await page.getByText(/Alex/).count(), 0);
+    assert.equal(
+      await banner.getByText("Google sign-in", { exact: true }).count(),
+      0,
+    );
+    await verifyLabels(width, [enterQa, overviewSandbox]);
     assert.equal(await exitQa.count(), 0);
     assert.equal(
       await page.evaluate(() => document.documentElement.scrollWidth),
@@ -701,7 +846,9 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
     );
     assert.equal(list.status, 403);
     await enterQa.click();
+    await openDev();
     await exitQa.waitFor();
+    await closeDev();
     await account.focus();
     await page.keyboard.press("Enter");
     const signedOut = page.waitForResponse(
@@ -738,8 +885,8 @@ test("built Nitro serves the HTTPS callback, access preview and logout with isol
   await expiryPage.goto(base);
   await expiryPage.getByRole("button", { name: "Dev", exact: true }).click();
   await expiryPage.getByRole("button", { name: "Open QA as Admin" }).click();
+  await expiryPage.getByRole("button", { name: "Dev", exact: true }).click();
   await expiryPage
-    .getByRole("banner")
     .getByRole("combobox", { name: "Simulation role" })
     .click();
   await expiryPage.getByRole("option", { name: /Alex/ }).click();
